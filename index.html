@@ -1102,6 +1102,16 @@ function viewBms(el) {
     <p style="color:var(--muted);margin-top:-6px">Lesezeichen sind Auszüge aus einem Dokument (Seite von–bis). Sie erscheinen auf den Tablets im Bereich „Lesezeichen“.</p>
     <div class="bar">
       <input id="bq" type="search" placeholder="Suchen …" value="${esc(ui.bq)}">
+      <label style="display:flex;align-items:center;gap:6px;margin:0">Ordnen nach
+        <select id="bsort">
+          <option value="grp" ${(ui.bsort || 'grp') === 'grp' ? 'selected' : ''}>Gruppen</option>
+          <option value="cat" ${ui.bsort === 'cat' ? 'selected' : ''}>Kategorie</option>
+          <option value="doc" ${ui.bsort === 'doc' ? 'selected' : ''}>Dokument</option>
+        </select></label>
+      <select id="bgf" title="Nur Lesezeichen einer Gruppe zeigen">
+        <option value="">alle Gruppen</option>
+        ${D.groups.map(g => `<option value="${esc(g.name)}" ${ui.bgf === g.name ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
+      </select>
       <span class="grow"></span>
       <button id="bnew">+ Neues Lesezeichen</button>
     </div>
@@ -1111,13 +1121,27 @@ function viewBms(el) {
     </table></div>`;
   const draw = () => {
     const q = ui.bq.toLowerCase();
+    const mode = ui.bsort || 'grp';
+    const gf = (ui.bgf || '').toLowerCase();
+    const docT = b => { const d = docById(b.docId); return d ? d.title : ''; };
+    /* Gruppen-Schlüssel: "alle" zuerst, dann alphabetisch nach Gruppenbezeichnung */
+    const gKey = b => { const l = gLabel(b.groups); return (b.groups.some(g => g.toLowerCase() === 'alle') ? '0' : '1') + l.toLowerCase(); };
+    const key = b => mode === 'grp' ? gKey(b) : mode === 'doc' ? docT(b).toLowerCase() : b.category.toLowerCase();
+    const head = b => mode === 'grp' ? '👥 ' + gLabel(b.groups) : mode === 'doc' ? '📄 ' + (docT(b) || 'Dokument fehlt') : '🔖 ' + b.category;
     const list = D.bookmarks.filter(b => {
-      const d = docById(b.docId);
-      return !q || (b.title + ' ' + b.category + ' ' + (d ? d.title : '')).toLowerCase().includes(q);
-    }).sort((a, b) => a.category.localeCompare(b.category, 'de') || sortKey(a.sort) - sortKey(b.sort) || a.title.localeCompare(b.title, 'de'));
+      if (gf && !b.groups.some(g => g.toLowerCase() === gf || g.toLowerCase() === 'alle')) return false;
+      return !q || (b.title + ' ' + b.category + ' ' + docT(b) + ' ' + b.groups.join(' ')).toLowerCase().includes(q);
+    }).sort((a, b) => key(a).localeCompare(key(b), 'de') ||
+      (mode === 'cat' ? 0 : a.category.localeCompare(b.category, 'de')) ||
+      (mode === 'doc' ? (a.from - b.from) || ((a.fromY || 0) - (b.fromY || 0)) : 0) ||
+      sortKey(a.sort) - sortKey(b.sort) || a.title.localeCompare(b.title, 'de'));
+    let last = null;
     $('#brows').innerHTML = list.length ? list.map(b => {
       const d = docById(b.docId);
-      return `<tr data-id="${esc(b.id)}">
+      const h = head(b);
+      const hd = h !== last ? `<tr class="grphead lvl0"><td colspan="8" style="cursor:default"><span class="gh">${esc(h)}</span> <span style="font-weight:400;color:var(--muted)">(${list.filter(x => head(x) === h).length})</span></td></tr>` : '';
+      last = h;
+      return hd + `<tr data-id="${esc(b.id)}">
         <td><b>${esc(b.title)}</b></td>
         <td>${d ? esc(d.title) + `<div class="sub">${esc(d.category)}</div>` : '<span class="b err">Dokument fehlt</span>'}</td>
         <td class="nowrap">S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</td>
@@ -1133,6 +1157,8 @@ function viewBms(el) {
   };
   draw();
   $('#bq').oninput = (e) => { ui.bq = e.target.value; draw(); };
+  $('#bsort').onchange = (e) => { ui.bsort = e.target.value; draw(); };
+  $('#bgf').onchange = (e) => { ui.bgf = e.target.value; draw(); };
   $('#bnew').onclick = () => openBookmark({});
   $('#brows').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
@@ -1687,18 +1713,24 @@ function viewUsers(el) {
       <span class="grow"></span>
       <button id="unew">+ Benutzer hinzufügen</button>
     </div>
+    <div class="bar" style="margin-top:-4px">
+      <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">📢 Kommentare freigeben dürfen Benutzer mit Präfix
+        <input id="usp" value="${esc((D.sharePrefixes || []).join(', '))}" placeholder="z. B. Kantonsmitarbeiter" style="min-width:220px"></label>
+      <button id="uspSave" class="sec">Speichern</button>
+      <span style="color:var(--muted);font-size:13px">mehrere mit Komma trennen · leer = niemand</span>
+    </div>
     <div class="tblwrap"><table>
       <thead><tr><th>Benutzername</th><th>Name</th><th>Gruppen</th><th>PIN</th><th>Sync</th><th>Letzter Kontakt</th><th>Gerät · App</th><th></th></tr></thead>
       <tbody id="urows"></tbody>
     </table></div>`;
   const draw = () => {
     const q = (ui.uq || '').toLowerCase();
-    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note].join(' ').toLowerCase().includes(q))
+    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note, u.prefix].join(' ').toLowerCase().includes(q))
       .sort((a, b) => a.username.localeCompare(b.username, 'de', { numeric: true }));
     $('#urows').innerHTML = list.length ? list.map(u => `
       <tr data-u="${esc(u.username)}" style="${u.active ? '' : 'opacity:.55'}">
         <td><code>${esc(u.username)}</code></td>
-        <td><b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
+        <td>${u.prefix ? (canShareP(u.prefix) ? `<span class="chip" style="background:var(--infobg);color:var(--info);margin-right:6px" title="Präfix – darf Kommentare freigeben">📢 ${esc(u.prefix)}</span>` : `<span class="chip" style="margin-right:6px" title="Präfix – darf nicht freigeben">${esc(u.prefix)}</span>`) : ''}<b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
         <td><span class="chip">${esc(gLabel(u.groups))}</span></td>
         <td>${u.pin ? '🔒 ja' : '<span style="color:var(--muted)">–</span>'}</td>
         <td>${userSync(u)}</td>
@@ -1712,6 +1744,9 @@ function viewUsers(el) {
   draw();
   $('#uq').oninput = (e) => { ui.uq = e.target.value; draw(); };
   $('#unew').onclick = () => openUser({});
+  $('#uspSave').onclick = async () => {
+    D = await api('adminSaveSharePrefixes', $('#usp').value); render(); savedAnim('Gespeichert', 'Freigabe-Präfix');
+  };
   $('#urows').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const u = D.users.find(x => x.username === b.closest('tr').dataset.u);
@@ -1723,14 +1758,23 @@ function viewUsers(el) {
   };
 }
 
+function canShareP(p) {
+  const x = String(p || '').trim().toLowerCase();
+  return !!x && (D.sharePrefixes || []).some(y => y.toLowerCase() === x);
+}
+
 function openUser(u) {
   const isNew = !u.username;
-  u = Object.assign({ username: '', name: '', groups: ['alle'], active: true, pin: '', note: '' }, u);
+  u = Object.assign({ username: '', name: '', groups: ['alle'], active: true, pin: '', note: '', prefix: '' }, u);
+  const prefixes = [...new Set(D.users.map(x => x.prefix).filter(Boolean))].sort();
   let groups = u.groups.slice();
   const m = modal(isNew ? 'Benutzer hinzufügen' : 'Benutzer bearbeiten', `
     <label>Benutzername oder E-Mail-Adresse (für die Anmeldung auf dem Tablet)<input id="un" value="${esc(u.username)}" placeholder="z. B. hans.muster oder hans@firma.ch" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
     <label>Name<input id="unm" value="${esc(u.name)}" placeholder="z. B. Hans Muster"></label>
     <label>Gruppen (welche Dokumente der Benutzer bekommt)<br><button type="button" class="chip" id="ug" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
+    <label>Präfix (optional, z. B. Kantonsmitarbeiter)<input id="upx" value="${esc(u.prefix)}" list="upxl" placeholder="leer = kein Präfix" autocomplete="off">
+      <datalist id="upxl">${prefixes.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <span style="display:block;color:var(--muted);font-size:13px;margin-top:4px">Kommentare freigeben dürfen nur Benutzer, deren Präfix oben in der Benutzerliste als berechtigt eingetragen ist (z. B. Kantonsmitarbeiter): für alle, die das Dokument haben, oder nur für Benutzer mit demselben Präfix.</span></label>
     <label>PIN (optional, 4–8 Ziffern)<input id="upin" value="${esc(u.pin)}" inputmode="numeric" placeholder="leer = ohne PIN" autocomplete="off"></label>
     <label>Notiz<textarea id="uno">${esc(u.note)}</textarea></label>
     <label class="chk"><input type="checkbox" id="ua" ${u.active ? 'checked' : ''}> Aktiv (ausschalten = gesperrt, bekommt nichts mehr)</label>
@@ -1738,7 +1782,7 @@ function openUser(u) {
     { label: 'Abbrechen', cls: 'sec' },
     { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
         const obj = { oldUsername: isNew ? '' : u.username, username: $('#un', m.el).value.trim(), name: $('#unm', m.el).value,
-          groups, pin: $('#upin', m.el).value.trim(), note: $('#uno', m.el).value, active: $('#ua', m.el).checked };
+          groups, pin: $('#upin', m.el).value.trim(), note: $('#uno', m.el).value, prefix: $('#upx', m.el).value.trim(), active: $('#ua', m.el).checked };
         D = await api('adminSaveUser', obj);
         close(); render();
         flash(`#urows tr[data-u="${CSS.escape(obj.username)}"]`);
