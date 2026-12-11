@@ -1,54 +1,1817 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de-CH">
 <head>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>KLSnote Verwaltung</title>
+<script src="config.js"></script>
+<meta charset="utf-8">
 <style>
-  html, body { margin:0; height:100%; overflow:hidden; background:#f4f6f8;
-               font-family: system-ui, sans-serif; color:#1d2733; }
-  #app { position:fixed; inset:0; width:100%; height:100%; border:0; display:block; }
-  #direkt { position:fixed; left:8px; bottom:8px; z-index:5; font-size:12px; padding:4px 9px;
-            background:rgba(255,255,255,.85); border:1px solid #cfd6de; border-radius:6px;
-            color:#44505c; text-decoration:none; opacity:.55; }
-  #direkt:hover { opacity:1; }
-  .box { max-width:440px; margin:15vh auto; background:#fff; padding:26px 30px; border-radius:12px;
-         box-shadow:0 2px 12px rgba(0,0,0,.08); text-align:center; }
-  .err { color:#b42318; }
+  :root { --bg:#f4f5f2; --card:#fff; --text:#1f2a1f; --muted:#6b756b; --accent:#2f6b3a; --accent2:#e6efe6;
+          --line:#dfe3dc; --warn:#a15c00; --warnbg:#fff3df; --err:#b3261e; --errbg:#fde7e5; --info:#1d5a9a; --infobg:#e3eefb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .hidden { display:none !important; }
+  button { font:inherit; border:0; border-radius:7px; padding:8px 14px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.sec { background:#e8ebe5; color:var(--text); }
+  button.danger { background:var(--errbg); color:var(--err); }
+  button.ico { background:transparent; color:var(--muted); padding:4px 7px; font-size:16px; }
+  button.ico:hover { background:#eef1ec; color:var(--text); }
+  button:disabled { opacity:.45; cursor:default; }
+  input, select, textarea { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--text); }
+  textarea { width:100%; min-height:60px; }
+  .center { min-height:100vh; display:flex; align-items:center; justify-content:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  #login .card { width:min(380px,92vw); text-align:center; }
+  #login h1 { color:var(--accent); margin:0 0 4px; }
+  #login input { width:100%; margin:16px 0 10px; font-size:17px; }
+  #login button { width:100%; padding:10px; }
+  .err { color:var(--err); min-height:1.4em; }
+
+  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line);
+           display:flex; align-items:center; gap:18px; padding:10px 20px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:19px; color:var(--accent); white-space:nowrap; }
+  header h1 span { color:var(--muted); font-weight:400; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { background:transparent; color:var(--text); }
+  nav button.on { background:var(--accent2); color:var(--accent); font-weight:600; }
+  #pub { margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #pub .st { font-size:14px; }
+  #pub .st.warn { color:var(--warn); font-weight:600; } #pub .st.ok { color:var(--accent); }
+  #pub small { color:var(--muted); }
+  #busy { width:16px; height:16px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:sp .8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  main { padding:18px 20px 60px; max-width:1400px; margin:0 auto; }
+  h2 { margin:4px 0 14px; font-size:20px; }
+
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .bar .grow { flex:1; }
+  .tblwrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; }
+  th { text-align:left; font-size:13px; color:var(--muted); font-weight:600; padding:9px 10px; border-bottom:1px solid var(--line); background:#fafbf9; white-space:nowrap; }
+  td { padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  tr.dirty td { background:#fffbea; }
+  td input[type=text] { width:100%; min-width:140px; }
+  td input.num { width:70px; }
+  td .sub { font-size:12px; color:var(--muted); }
+  td.nowrap { white-space:nowrap; }
+  code { background:#eef1ec; padding:2px 6px; border-radius:5px; font-size:14px; letter-spacing:1px; }
+  .chip { display:inline-block; background:var(--accent2); color:var(--accent); border-radius:20px; padding:3px 10px; font-size:13px; cursor:pointer; border:0; white-space:nowrap; }
+  .b { display:inline-block; border-radius:20px; padding:2px 9px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .b.ok { background:var(--accent2); color:var(--accent); } .b.warn { background:var(--warnbg); color:var(--warn); }
+  .b.err { background:var(--errbg); color:var(--err); } .b.info { background:var(--infobg); color:var(--info); }
+  .b.grey { background:#eceeea; color:var(--muted); }
+  .empty { color:var(--muted); padding:30px; text-align:center; }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; margin-bottom:18px; }
+  .kpi .n { font-size:30px; font-weight:700; color:var(--accent); }
+  .kpi .l { color:var(--muted); font-size:14px; }
+  .kpi.warn .n { color:var(--warn); }
+  .urlbox { display:flex; gap:8px; } .urlbox input { flex:1; font-family:monospace; font-size:13px; }
+
+  .ov { position:fixed; inset:0; z-index:50; background:rgba(20,30,20,.35); display:flex; align-items:flex-start; justify-content:center; padding:6vh 12px; overflow:auto; }
+  .dlg { background:var(--card); border-radius:12px; width:min(560px,100%); box-shadow:0 10px 40px rgba(0,0,0,.2); }
+  .dlg h3 { margin:0; padding:16px 20px; border-bottom:1px solid var(--line); font-size:17px; }
+  .dlg .body { padding:16px 20px; }
+  .dlg .foot { padding:12px 20px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; }
+  .dlg label { display:block; margin-bottom:12px; font-size:13px; color:var(--muted); }
+  .dlg label > input, .dlg label > select, .dlg label > textarea { display:block; width:100%; margin-top:4px; font-size:15px; }
+  .dlg label.chk { display:flex; align-items:center; gap:8px; font-size:15px; color:var(--text); }
+  .dlg label > input[type=checkbox] { display:inline-block; width:auto; margin:0; flex-shrink:0; }
+  .ygrid .ybox { justify-content:flex-start; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .keybig { font-size:30px; letter-spacing:4px; text-align:center; padding:14px; background:var(--accent2); color:var(--accent); border-radius:10px; font-weight:700; font-family:monospace; }
+  .glist label { display:flex; gap:8px; align-items:center; font-size:15px; color:var(--text); margin:6px 0; }
+  #uprog div { font-size:14px; padding:2px 0; }
+
+  /* Auszug-Viewer */
+  .dlg.viewer { width:min(1250px,100%); height:calc(100vh - 40px); display:flex; flex-direction:column; }
+  .ov.vov { padding:20px 12px; }
+  .vbar { display:flex; align-items:center; gap:8px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .vbar .grow { flex:1; }
+  .vbar input { width:70px; text-align:center; }
+  .vinfo { padding:8px 16px; font-size:14px; border-bottom:1px solid var(--line); background:#fafbf9; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .vinfo b { color:var(--accent); }
+  .vbody { flex:1; display:flex; min-height:0; }
+  .vthumbs { width:150px; overflow-y:auto; border-right:1px solid var(--line); padding:10px; background:#eef0ec; }
+  .thumb { cursor:pointer; margin-bottom:10px; border:3px solid transparent; border-radius:6px; position:relative; background:#fff; }
+  .thumb canvas { display:block; width:100%; border-radius:3px; }
+  .thumb .tn { position:absolute; bottom:3px; right:5px; font-size:11px; background:rgba(0,0,0,.55); color:#fff; padding:0 5px; border-radius:8px; }
+  .thumb .tm { position:absolute; top:3px; left:3px; font-size:11px; background:var(--accent); color:#fff; padding:0 6px; border-radius:8px; font-weight:600; }
+  .thumb.in { border-color:#7fb48a; background:var(--accent2); }
+  .thumb.cur { border-color:var(--accent); box-shadow:0 0 0 2px #fff inset; }
+  .vmain { flex:1; overflow:auto; background:#8a8f88; padding:16px; position:relative; }
+  .vmain.picking .vpage { cursor:crosshair; }
+  .vpage { position:relative; margin:0 auto 14px; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.3); overflow:hidden; }
+  .vpage canvas { display:block; width:100%; height:100%; }
+  .vpage .pno { position:absolute; right:8px; bottom:6px; font-size:12px; color:#fff; background:rgba(0,0,0,.45); padding:1px 7px; border-radius:9px; }
+  .vpage .shade { position:absolute; left:0; right:0; background:rgba(47,107,58,.16); border-left:5px solid var(--accent); pointer-events:none; }
+  .vpage .mk { position:absolute; left:0; right:0; height:0; border-top:3px solid var(--accent); pointer-events:none; }
+  .vpage .mk.e { border-top-color:#b3261e; }
+  .vpage .mk span { position:absolute; left:6px; top:-1px; transform:translateY(-100%); background:var(--accent); color:#fff; font-size:12px; font-weight:600; padding:1px 8px; border-radius:6px 6px 0 0; }
+  .vpage .mk.e span { background:#b3261e; transform:none; top:0; border-radius:0 0 6px 6px; }
+  .vpage .guide { position:absolute; left:0; right:0; height:0; border-top:2px dashed var(--accent); pointer-events:none; }
+  .vpage .guide.e { border-top-color:#b3261e; }
+  .vbar button.active { box-shadow:0 0 0 3px #f2c14e; }
+  .secbox { position:absolute; border-style:solid; border-left-width:3px; border-right-width:3px; pointer-events:none; z-index:1; box-sizing:border-box; }
+  .seclabel { position:absolute; top:0; left:0; color:#fff; font-size:12px; font-weight:600; padding:2px 9px; border-radius:0 0 7px 0; pointer-events:auto; cursor:pointer; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; }
+  .chip.sc { background:#fff; border:2px solid; }
+  .seclabel { transition:opacity .6s ease; }
+  .vmain:not(.moving) .seclabel { opacity:.12; pointer-events:none; }
+  .vmain:not(.moving) .secbox { background:transparent !important; }
+  /* Kategorienbaum */
+  .docgrid { display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start; }
+  @media (max-width:900px) { .docgrid { grid-template-columns:1fr; } }
+  .ctree { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; position:sticky; top:70px; max-height:calc(100vh - 90px); overflow:auto; }
+  .cthead { display:flex; align-items:center; justify-content:space-between; padding:4px 6px 8px; }
+  .cthead button { padding:5px 10px; font-size:13px; }
+  .cnode { display:flex; align-items:center; gap:5px; padding:6px 8px; border-radius:7px; cursor:pointer; font-size:14px; user-select:none; }
+  .cnode:hover { background:#f1f4ef; }
+  .cnode.sel { background:var(--accent2); color:var(--accent); }
+  .cnode.lvl1 .nm, .cnode.root .nm { font-weight:600; }
+  .cnode .tw { width:14px; flex-shrink:0; color:var(--muted); text-align:center; }
+  .cnode .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cnode .cnt { margin-left:auto; color:var(--muted); font-size:12px; padding-left:6px; }
+  .cnode .acts { display:none; gap:1px; }
+  .cnode:hover .acts { display:flex; }
+  .cnode:hover .cnt { display:none; }
+  .cnode .acts button { padding:2px 5px; font-size:13px; background:transparent; color:var(--muted); }
+  .cnode .acts button:hover { background:#e3e8df; color:var(--text); }
+  .cnode.drop { outline:2px dashed var(--accent); background:#e4f1e6; }
+  body.dragging .cnode:not(.root):not([data-cid="__none"]) { background:#f6faf6; }
+  .ctip { color:var(--muted); font-size:12px; padding:8px 6px 2px; margin:0; border-top:1px solid var(--line); margin-top:8px; }
+  .ygrid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px; }
+  .ygrid .ybox { display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:15px; color:var(--text); margin:0; }
+  .ygrid .ybox.now { border-color:var(--accent); font-weight:600; }
+  .chip.yr.off { background:var(--warnbg); color:var(--warn); }
+  tr.notnow td:first-child input[data-f=title] { color:var(--muted); font-style:italic; }
+  .docgrid > section { position:relative; }
+  .dropzone { position:absolute; inset:-6px; background:rgba(47,107,58,.10); border:3px dashed var(--accent); border-radius:14px;
+              display:flex; align-items:center; justify-content:center; z-index:20; pointer-events:none; backdrop-filter:blur(1px); }
+  .dropzone div { background:#fff; padding:24px 40px; border-radius:14px; text-align:center; color:var(--accent); font-size:40px; line-height:1.3; box-shadow:0 8px 30px rgba(0,0,0,.12); }
+  .dropzone b { font-size:20px; } .dropzone span { font-size:14px; color:var(--muted); }
+  .uppanel { position:fixed; right:20px; bottom:20px; width:380px; background:#fff; border-radius:12px; box-shadow:0 10px 40px rgba(0,0,0,.2); z-index:150; overflow:hidden; transition:opacity .4s, transform .4s; }
+  .uppanel.gone { opacity:0; transform:translateY(20px); }
+  .uppanel .uph { padding:12px 16px; background:var(--accent2); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .uppanel .upx { color:var(--muted); font-size:13px; width:100%; }
+  .uppanel .upl { max-height:220px; overflow:auto; padding:8px 16px 12px; font-size:14px; }
+  .uppanel .upl div { padding:3px 0; } .uppanel .upl .ok { color:var(--accent); } .uppanel .upl .bad { color:var(--err); }
+  .spin.dark { border-color:rgba(0,0,0,.12); border-top-color:var(--accent); }
+  .spin.sm { width:11px; height:11px; }
+  tr.grphead td { background:#eef3ec; border-bottom:1px solid var(--line); padding:8px 12px; cursor:pointer; }
+  tr.grphead td:hover { background:#e4ede1; }
+  tr.grphead .gh { font-weight:700; color:var(--accent); font-size:14px; }
+  tr.grphead.lvl2 td { background:#f3f7f1; } tr.grphead.lvl3 td { background:#f8faf7; }
+  tr.grphead.lvl2 .gh, tr.grphead.lvl3 .gh { font-weight:600; }
+  tr.grphead .gcnt { float:right; color:var(--muted); font-size:12px; background:#fff; border-radius:10px; padding:1px 8px; }
+  .grip { cursor:grab; color:#b5bcb2; margin-right:6px; font-size:16px; vertical-align:middle; }
+  td input[type=text][data-f=title] { width:calc(100% - 22px); }
+  .vpage.pcrop { margin-bottom:6px; }
+  .ov.big { padding:0; }
+  .ov.big .dlg.viewer { width:100vw !important; height:100vh; border-radius:0; }
+  .vpage.pcrop canvas { width:auto; height:auto; }
+  .plab { text-align:center; color:#fff; font-size:13px; margin:8px 0 6px; }
+  .vmain .empty { color:#fff; }
+  .pgbadge { display:inline-block; margin-left:6px; }
+
+  /* Speicher-Animationen */
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%;
+          animation:sp .7s linear infinite; vertical-align:-2px; margin-right:7px; }
+  button.sec .spin, button.danger .spin { border-color:rgba(0,0,0,.15); border-top-color:var(--accent); }
+  button.busy { opacity:.85; cursor:progress; }
+  #saved { position:fixed; left:50%; top:42%; transform:translate(-50%,-50%) scale(.6); opacity:0; z-index:200; pointer-events:none;
+           background:rgba(255,255,255,.97); border-radius:18px; padding:22px 30px 18px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.18);
+           transition:opacity .2s, transform .25s cubic-bezier(.2,1.4,.4,1); min-width:180px; }
+  #saved.on { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #saved svg { width:64px; height:64px; display:block; margin:0 auto 8px; }
+  #saved .c { stroke:var(--accent); stroke-width:4; fill:none; stroke-dasharray:166; stroke-dashoffset:166; }
+  #saved .k { stroke:var(--accent); stroke-width:5; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:48; stroke-dashoffset:48; }
+  #saved.on .c { animation:draw .45s ease-out forwards; }
+  #saved.on .k { animation:draw .3s .35s ease-out forwards; }
+  #saved .t { font-weight:700; color:var(--accent); font-size:17px; }
+  #saved .s { color:var(--muted); font-size:13px; margin-top:2px; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes flash { 0% { background:#cfe8d3; } 100% { background:transparent; } }
+  tr.flash td, div.flash { animation:flash 1.6s ease-out; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(47,107,58,.5); } 100% { box-shadow:0 0 0 12px rgba(47,107,58,0); } }
+  button.pulse { animation:pulse 1s ease-out 2; }
+
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#253225; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90vw; z-index:100; }
+  #toast.on { opacity:1; } #toast.bad { background:var(--err); }
 </style>
 </head>
 <body>
+
+<div id="boot" class="center"><div class="card" style="text-align:center;min-width:300px">
+  <h1 style="color:var(--accent);margin:0 0 10px">KLSnote</h1>
+  <div id="bootMsg">Wird geladen …</div>
+  <div style="color:var(--muted);font-size:13px;margin-top:10px">Version 0.14.0</div></div></div>
+<div id="fatal" class="hidden" style="margin:20px;padding:16px;border:2px solid var(--err);background:var(--errbg);border-radius:10px;color:var(--err)"></div>
+
+<div id="login" class="center hidden">
+  <div class="card">
+    <h1>KLSnote</h1>
+    <div style="color:var(--muted)">Verwaltung</div>
+    <input type="password" id="pw" placeholder="Admin-Passwort" autocomplete="current-password">
+    <button id="loginBtn">Anmelden</button>
+    <p id="loginMsg" class="err"></p>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>KLSnote <span>Verwaltung</span></h1>
+    <nav id="nav"></nav>
+    <div id="pub"></div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<div id="toast"></div>
+<div id="saved"><svg viewBox="0 0 64 64"><circle class="c" cx="32" cy="32" r="26"/><path class="k" d="M20 33 l8 8 l16 -17"/></svg>
+  <div class="t">Gespeichert</div><div class="s"></div></div>
+
 <script>
-  /* ▼▼▼ HIER die Web-App-URL einsetzen (endet auf /exec) ▼▼▼ */
-  var ZIEL = "https://script.google.com/macros/s/AKfycbzyRE9ksf9Y3uKhT_dTPVAFmyT7S6SW7KeJ9B274sNbbz1MGxcuq6V9LhuDWeQSgppcxQ/exec";
-  /* ▲▲▲ ▲▲▲ */
+/* eigener Block: meldet auch Syntaxfehler im Hauptscript */
+window.onerror = function (msg, src, line, col) {
+  var f = document.getElementById('fatal');
+  f.classList.remove('hidden');
+  f.innerHTML += '<b>Fehler in der Verwaltung:</b> ' + String(msg).replace(/</g, '&lt;') + ' (Zeile ' + line + ', Spalte ' + col + ')<br>';
+  var m = document.getElementById('bootMsg'); if (m) m.textContent = 'Fehler beim Laden – siehe roter Kasten.';
+};
+</script>
+<script>
+/* =============================================================== Grundlagen */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const VIEWS = [['home','Übersicht'], ['docs','Dokumente'], ['bms','Lesezeichen'], ['users','Benutzer'], ['grps','Gruppen']];
+let T = null, D = null, view = 'home', dirty = {}, busy = 0;
+const ui = { q: '', cat: '', bq: '', dq: '', open: new Set() };
 
-  /* /u/0/, /u/5/ usw. entfernen: führt bei mehreren Google-Konten zu
-     "Datei kann derzeit nicht geöffnet werden" */
-  ZIEL = ZIEL.trim().replace(/\/u\/\d+\//, "/");
+try { T = sessionStorage.getItem('klsT'); } catch (e) {}
 
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(ZIEL)) {
-    document.body.innerHTML = '<div class="box"><h2>KLSnote Verwaltung</h2>' +
-      '<p class="err">Die Web-App-URL ist in index.html noch nicht (richtig) eingetragen.</p></div>';
-  } else {
-    var f = document.createElement("iframe");
-    f.id = "app";
-    f.src = ZIEL;
-    f.title = "KLSnote Verwaltung";
-    f.allow = "clipboard-read; clipboard-write; fullscreen";
-    f.setAttribute("allowfullscreen", "");
-    document.body.appendChild(f);
+function toast(msg, bad) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'on' + (bad ? ' bad' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = '', bad ? 6000 : 3000);
+}
 
-    var a = document.createElement("a");
-    a.id = "direkt";
-    a.href = ZIEL;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.textContent = "↗ Direkt öffnen";
-    a.title = "Falls die eingebettete Ansicht nicht lädt: Verwaltung direkt bei Google öffnen";
-    document.body.appendChild(a);
+/** Knopf zeigt Drehrad + Text, solange fn läuft */
+async function withBusy(btn, label, fn) {
+  if (!btn) return fn();
+  const old = btn.innerHTML, wasDis = btn.disabled;
+  btn.disabled = true; btn.classList.add('busy');
+  btn.innerHTML = `<span class="spin"></span>${esc(label)}`;
+  try { return await fn(); }
+  finally { if (btn.isConnected) { btn.innerHTML = old; btn.disabled = wasDis; btn.classList.remove('busy'); } }
+}
+
+/** Grosser Haken in der Mitte: „Gespeichert“ */
+function savedAnim(title, sub) {
+  const el = $('#saved');
+  $('.t', el).textContent = title || 'Gespeichert';
+  $('.s', el).textContent = sub || '';
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('on'), 1400);
+}
+
+/** Alle Daten frisch vom Server holen und die aktuelle Ansicht neu aufbauen */
+async function refreshAll() {
+  try { D = await api('adminData'); } catch (e) { return; }
+  render();
+}
+
+/** Zeilen kurz grün aufleuchten lassen */
+function flash(selector) {
+  setTimeout(() => document.querySelectorAll(selector).forEach(el => {
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }), 30);
+}
+
+function setBusy(d) {
+  busy += d;
+  const b = $('#busy');
+  if (b) b.classList.toggle('hidden', busy <= 0);
+}
+
+/* Innerhalb von Apps Script: google.script.run.
+   Ausserhalb (z. B. GitHub Pages): POST an die Web-App, ohne Google-Anmeldung und ohne Cookies,
+   dadurch keine Probleme mit mehreren Google-Konten. */
+function gs(fn, ...args) {
+  if (window.google && google.script && google.script.run) {
+    return new Promise((res, rej) => {
+      google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args);
+    });
   }
+  const url = String(window.KLS_SERVER || '').trim().replace(new RegExp('/u/[0-9]+/'), '/');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    return Promise.reject(new Error('Server-Adresse fehlt: in config.js die Web-App-URL (endet auf /exec) eintragen.'));
+  }
+  return fetch(url, {
+    method: 'POST', credentials: 'omit', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'admin', fn, args })
+  }).then(r => r.text()).then(txt => {
+    let j;
+    try { j = JSON.parse(txt); } catch (e) {
+      throw new Error('Unerwartete Antwort vom Server. Ist Code.gs aktuell und als neue Version bereitgestellt (Zugriff: Jeder)?');
+    }
+    if (!j.ok) throw new Error(j.error || 'Fehler');
+    return j.result;
+  }, () => { throw new Error('Keine Verbindung zum Server.'); });
+}
+
+async function api(fn, ...args) {
+  setBusy(1);
+  try {
+    return await gs(fn, T, ...args);
+  } catch (err) {
+    const m = String(err && err.message || err);
+    if (m.includes('SESSION_ABGELAUFEN')) logout('Sitzung abgelaufen – bitte neu anmelden.');
+    else toast(m.replace(/^Error:\s*/, ''), true);
+    throw err;
+  } finally { setBusy(-1); }
+}
+
+const fmt = (iso) => iso ? new Date(iso).toLocaleString('de-CH', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+const fmtD = (s) => s ? new Date(s + 'T00:00:00').toLocaleDateString('de-CH') : '';
+function ago(iso) {
+  if (!iso) return 'nie';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 2) return 'gerade eben';
+  if (m < 60) return 'vor ' + m + ' Min.';
+  const h = Math.round(m / 60);
+  if (h < 48) return 'vor ' + h + ' Std.';
+  return 'vor ' + Math.round(h / 24) + ' Tagen';
+}
+/** Versionen vergleichen: -1 / 0 / 1 */
+function cmpVer(a, b) {
+  const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+}
+const daysSince = (iso) => iso ? (Date.now() - new Date(iso)) / 864e5 : Infinity;
+const uniq = (a) => [...new Set(a)].sort((x, y) => String(x).localeCompare(String(y), 'de'));
+const gLabel = (g) => (!g || !g.length || g.includes('alle')) ? 'alle' : g.join(', ');
+const sortKey = (v) => v === null || v === undefined || v === '' ? 1e9 : Number(v);
+const docById = (id) => D.docs.find(d => d.id === id);
+
+/* =============================================================== Login */
+function showLogin(msg) {
+  $('#boot').classList.add('hidden');
+  $('#app').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  $('#loginMsg').textContent = msg || '';
+  setTimeout(() => $('#pw').focus(), 50);
+}
+
+async function login() {
+  $('#loginMsg').textContent = 'Anmelden …';
+  $('#loginBtn').disabled = true;
+  try {
+    const r = await gs('adminLogin', $('#pw').value);
+    T = r.token;
+    try { sessionStorage.setItem('klsT', T); } catch (e) {}
+    $('#pw').value = '';
+    await load();
+  } catch (e) {
+    $('#loginMsg').textContent = String(e.message || e).replace(/^Error:\s*/, '');
+  } finally { $('#loginBtn').disabled = false; }
+}
+
+function logout(msg) {
+  if (T) gs('adminLogout', T).catch(() => {});
+  T = null; D = null; dirty = {};
+  try { sessionStorage.removeItem('klsT'); } catch (e) {}
+  showLogin(msg);
+}
+
+async function load() {
+  $('#bootMsg').textContent = 'Daten werden geladen …';
+  D = await api('adminData');
+  $('#boot').classList.add('hidden');
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  render();
+}
+
+/* =============================================================== Rahmen */
+function render() {
+  $('#nav').innerHTML = VIEWS.map(([k, l]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('') +
+    `<button data-v="logout" title="Abmelden">⎋</button>`;
+  $('#nav').onclick = async (e) => {
+    const v = e.target.dataset.v;
+    if (!v) return;
+    if (v === 'logout') return logout('Abgemeldet.');
+    if (Object.keys(dirty).length && view === 'docs' && v !== 'docs') {
+      if (!(await saveDocs())) return;
+    }
+    view = v; render();
+  };
+  renderPub();
+  const el = $('#view');
+  ({ home: viewHome, docs: viewDocs, bms: viewBms, users: viewUsers, grps: viewGrps })[view](el);
+}
+
+function renderPub() {
+  const s = D.status;
+  const n = Object.keys(dirty).length;
+  const unpub = s.lastEdit && (!s.published || s.lastEdit > s.published);
+  $('#pub').innerHTML = `
+    <div id="busy" class="${busy > 0 ? '' : 'hidden'}"></div>
+    <span class="st ${unpub ? 'warn' : 'ok'}">${unpub ? '● Nicht veröffentlichte Änderungen' : '✓ Tablets auf aktuellem Stand'}</span>
+    <small>Veröffentlicht: ${s.published ? fmt(s.published) : 'noch nie'}</small>
+    <button id="pubBtn" ${n ? 'disabled title="Zuerst Änderungen speichern"' : ''}>Veröffentlichen</button>`;
+  $('#pubBtn').onclick = publish;
+}
+
+async function publish() {
+  try {
+    const r = await withBusy($('#pubBtn'), 'Veröffentliche …', async () => {
+      const x = await api('adminPublish');
+      D = await api('adminData');
+      return x;
+    });
+    render();
+    savedAnim('Veröffentlicht', `${r.count} Dokumente · ${r.bookmarks} Abschnitte`);
+  } catch (e) { renderPub(); }
+}
+
+/* =============================================================== Dialoge */
+function modal(title, body, buttons) {
+  const ov = document.createElement('div');
+  ov.className = 'ov';
+  ov.innerHTML = `<div class="dlg"><h3>${esc(title)}</h3><div class="body">${body}</div><div class="foot"></div></div>`;
+  const close = () => ov.remove();
+  const foot = $('.foot', ov);
+  (buttons || [{ label: 'OK' }]).forEach(b => {
+    const el = document.createElement('button');
+    el.textContent = b.label;
+    if (b.cls) el.className = b.cls;
+    el.onclick = async () => {
+      if (!b.onClick) return close();
+      try {
+        if (b.busy) await withBusy(el, b.busy, () => b.onClick(close, el));
+        else { el.disabled = true; await b.onClick(close, el); }
+      } catch (e) { /* Meldung kam schon */ }
+      if (el.isConnected) el.disabled = false;
+    };
+    foot.appendChild(el);
+  });
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+  document.body.appendChild(ov);
+  const f = $('input,select,textarea', ov); if (f) setTimeout(() => f.focus(), 30);
+  return { el: ov, close };
+}
+
+function confirmBox(title, text, okLabel = 'OK', cls = '') {
+  return new Promise(res => {
+    modal(title, `<p>${text}</p>`, [
+      { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); res(false); } },
+      { label: okLabel, cls, onClick: (c) => { c(); res(true); } },
+    ]);
+  });
+}
+
+function pickGroups(current) {
+  const cur = new Set((current && current.length ? current : ['alle']).map(x => String(x).toLowerCase()));
+  return new Promise(res => {
+    const m = modal('Gruppen wählen', `
+      <p style="margin-top:0;color:var(--muted)">„alle“ = für jedes Tablet sichtbar. Sonst nur für Tablets mit mindestens einer passenden Gruppe.</p>
+      <div class="glist">
+        <label><input type="checkbox" value="alle" ${cur.has('alle') ? 'checked' : ''}> <b>alle</b></label>
+        ${D.groups.map(g => `<label><input type="checkbox" value="${esc(g.name)}" ${cur.has(g.name.toLowerCase()) ? 'checked' : ''}> ${esc(g.name)}
+          ${g.desc ? `<span style="color:var(--muted);font-size:13px">– ${esc(g.desc)}</span>` : ''}</label>`).join('')}
+        ${D.groups.length ? '' : '<p style="color:var(--muted)">Noch keine Gruppen. Unter „Gruppen“ anlegen.</p>'}
+      </div>`, [
+      { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); res(current); } },
+      { label: 'Übernehmen', onClick: (c) => {
+          let g = [...m.el.querySelectorAll('input:checked')].map(i => i.value);
+          if (!g.length || g.includes('alle')) g = ['alle'];
+          c(); res(g);
+        } },
+    ]);
+    const boxes = [...m.el.querySelectorAll('input')];
+    boxes.forEach(b => b.onchange = () => {
+      if (b.value === 'alle' && b.checked) boxes.forEach(x => { if (x !== b) x.checked = false; });
+      if (b.value !== 'alle' && b.checked) boxes[0].checked = false;
+    });
+  });
+}
+
+/* =============================================================== Übersicht */
+function viewHome(el) {
+  const s = D.status;
+  const act = D.docs.filter(d => d.active && d.status !== 'zu gross');
+  const mb = Math.round(act.reduce((a, d) => a + d.sizeMb, 0));
+  const usrAct = D.users.filter(u => u.active);
+  const upToDate = usrAct.filter(u => s.published && u.syncedVersion === s.published);
+  const stale = usrAct.filter(u => daysSince(u.lastContact) > 7);
+  const tooBig = D.docs.filter(d => d.status === 'zu gross');
+  const fresh = D.docs.filter(d => d.status === 'neu' || d.status === 'geändert');
+
+  el.innerHTML = `
+    <h2>Übersicht</h2>
+    ${!s.rootSet ? '<div class="card" style="border-color:var(--warn);margin-bottom:14px">⚠ Noch nicht eingerichtet: im Google Sheet Menü <b>KLSnote → Einrichten</b> ausführen.</div>' : ''}
+    <div class="cards">
+      <div class="card kpi"><div class="n">${act.length}</div><div class="l">aktive Dokumente · ${mb} MB</div></div>
+      <div class="card kpi"><div class="n">${D.bookmarks.filter(b => b.active).length}</div><div class="l">aktive Lesezeichen</div></div>
+      <div class="card kpi"><div class="n">${usrAct.length}</div><div class="l">aktive Benutzer${D.users.length > usrAct.length ? ` · ${D.users.length - usrAct.length} gesperrt` : ''}</div></div>
+      <div class="card kpi ${upToDate.length < usrAct.length ? 'warn' : ''}"><div class="n">${upToDate.length}/${usrAct.length}</div><div class="l">Benutzer auf aktuellem Stand</div></div>
+    </div>
+
+    ${fresh.length ? `<div class="card" style="margin-bottom:12px"><b>${fresh.length} neue/geänderte Dokumente</b> warten auf „Veröffentlichen“.</div>` : ''}
+    ${tooBig.length ? `<div class="card" style="margin-bottom:12px;border-color:var(--err)"><b style="color:var(--err)">${tooBig.length} PDF(s) über ${s.maxMb} MB</b> werden nicht ausgeliefert: ${tooBig.map(d => esc(d.title)).join(', ')}</div>` : ''}
+
+    <div class="card" style="margin-bottom:12px">
+      <b>Benutzer ohne Synchronisation seit über 7 Tagen</b>
+      ${stale.length ? `<ul>${stale.map(u => `<li><code>${esc(u.username)}</code> ${u.name ? esc(u.name) : ''} ${u.device ? '(' + esc(u.device) + ')' : ''} – letzter Kontakt: ${ago(u.lastContact)}</li>`).join('')}</ul>`
+                     : '<p style="color:var(--muted);margin:6px 0 0">Keine – alle haben sich in der letzten Woche gemeldet.</p>'}
+    </div>
+
+    <div class="card" style="margin-bottom:12px" id="appcard">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <b>App-Version für die Tablets</b>
+        <span class="grow" style="flex:1"></span>
+        ${s.app ? '<button class="sec" id="apkClear" title="Hinweis auf den Tablets nicht mehr anzeigen">Zurückziehen</button>' : ''}
+        <button id="apkUp">⬆ Neue APK bereitstellen</button>
+      </div>
+      ${s.app ? `<p style="margin:8px 0 4px">Bereitgestellt: <b>Version ${esc(s.app.version)}</b> · ${fmt(s.app.date)} · ${s.app.size} MB${s.app.source ? ' · über ' + esc(s.app.source) : ''}${s.app.notes ? ' · ' + esc(s.app.notes) : ''}</p>
+        ${(() => {
+          const old = usrAct.filter(u => u.appVersion && cmpVer(u.appVersion, s.app.version) < 0);
+          return old.length
+            ? `<p style="margin:4px 0;color:var(--warn)">${old.length} Benutzer mit älterer App: ${old.map(u => `<code>${esc(u.username)}</code> (${esc(u.appVersion)})`).join(', ')}</p>`
+            : '<p style="margin:4px 0;color:var(--accent)">✓ Alle Tablets, die sich gemeldet haben, sind auf dieser Version oder neuer.</p>';
+        })()}`
+        : '<p style="color:var(--muted);margin:8px 0 0">Noch keine APK bereitgestellt. Wenn du eine neue Version hochlädst, zeigen die Tablets „Update verfügbar“ an.</p>'}
+      <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span>Automatisch aus GitHub: ${s.deploy ? '<span class="b ok">eingerichtet</span>' : '<span class="b grey">nicht eingerichtet</span>'}</span>
+        <span style="flex:1"></span>
+        <button class="sec" id="depTok">${s.deploy ? 'Neuen Schlüssel erzeugen' : 'Schlüssel für GitHub erzeugen'}</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>Adresse für die Tablet-App</b>
+      <p style="color:var(--muted);margin:4px 0 8px">Diese URL gehört in <code>config.js</code> der Tablet-App (SERVER_URL).</p>
+      <div class="urlbox"><input id="urlIn" readonly value="${esc(s.url || '')}"><button class="sec" id="urlCp">Kopieren</button></div>
+    </div>`;
+  $('#urlCp').onclick = () => { $('#urlIn').select(); document.execCommand('copy'); toast('Kopiert'); };
+  $('#apkUp').onclick = openApkUpload;
+  $('#depTok').onclick = async () => {
+    if (D.status.deploy && !(await confirmBox('Neuer Schlüssel', 'Der bisherige Schlüssel funktioniert danach nicht mehr. Den neuen musst du in GitHub als Secret <b>DEPLOY_TOKEN</b> ersetzen.', 'Neuen Schlüssel erzeugen'))) return;
+    const r = await api('adminDeployToken');
+    D = r.data; render();
+    const m = modal('Schlüssel für GitHub', `
+      <p style="margin-top:0">Diesen Schlüssel in GitHub eintragen: <b>Settings → Secrets and variables → Actions → New repository secret</b></p>
+      <label>Name<input readonly value="DEPLOY_TOKEN"></label>
+      <label>Wert (Secret)<input id="tokV" readonly value="${esc(r.token)}" style="font-family:monospace"></label>
+      <p><button class="sec" id="tokCp">Wert kopieren</button></p>
+      <p style="color:var(--warn);font-size:13px;margin-bottom:0">Der Schlüssel wird nur jetzt angezeigt. Danach baut GitHub bei „Run workflow“ die App und stellt sie automatisch für die Tablets bereit.</p>`,
+      [{ label: 'Fertig' }]);
+    $('#tokCp', m.el).onclick = () => { $('#tokV', m.el).select(); document.execCommand('copy'); toast('Kopiert'); };
+  };
+  if ($('#apkClear')) $('#apkClear').onclick = async () => {
+    if (!(await confirmBox('Update zurückziehen', 'Die Tablets zeigen danach keinen Update-Hinweis mehr an. Bereits installierte Versionen bleiben.', 'Zurückziehen'))) return;
+    D = await api('adminClearApk'); render(); savedAnim('Zurückgezogen');
+  };
+}
+
+/* =============================================================== Kategorienbaum (Hilfen) */
+function catById(id) { return D.categories.find(c => c.id === id); }
+function catChildren(pid) {
+  return D.categories.filter(c => (c.parent || '') === (pid || ''))
+    .sort((a, b) => sortKey(a.sort) - sortKey(b.sort) || a.name.localeCompare(b.name, 'de'));
+}
+function catPath(id) {
+  const out = []; let c = catById(id), g = 0;
+  while (c && g++ < 10) { out.unshift(c.name); c = catById(c.parent); }
+  return out;
+}
+function catSubtree(id) {
+  const s = new Set([id]);
+  catChildren(id).forEach(c => catSubtree(c.id).forEach(x => s.add(x)));
+  return s;
+}
+/** Kategorien in Baum-Reihenfolge: [{c, level}] */
+function catFlat(pid = '', level = 1, out = []) {
+  catChildren(pid).forEach(c => { out.push({ c, level }); catFlat(c.id, level + 1, out); });
+  return out;
+}
+function catOptions(sel) {
+  return catFlat().map(({ c, level }) =>
+    `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${' '.repeat(level - 1)}${level > 1 ? '└ ' : ''}${esc(c.name)}</option>`).join('');
+}
+const hasCat = (d) => !!catById(d.catId);
+const THIS_YEAR = new Date().getFullYear();
+const yLabel = (y) => !y || !y.length ? 'immer' : y.length > 3 ? `${y[0]}–${y[y.length - 1]} (${y.length})` : y.join(', ');
+const validIn = (d, year) => !d.years || !d.years.length || d.years.includes(year);
+
+/** Auswahl der Jahre, in denen ein Dokument gültig ist; [] = immer */
+function pickYears(current) {
+  const cur = new Set(current || []);
+  const from = Math.min(THIS_YEAR - 1, ...(current || [THIS_YEAR]));
+  const to = Math.max(THIS_YEAR + 5, ...(current || [THIS_YEAR]));
+  const years = []; for (let y = from; y <= to; y++) years.push(y);
+  return new Promise(res => {
+    const m = modal('Gültig in Jahr', `
+      <p style="margin-top:0;color:var(--muted)">Das Dokument wird auf den Tablets nur in den gewählten Jahren angezeigt (nach dem Datum des Tablets). Keine Auswahl = immer gültig.</p>
+      <label class="chk"><input type="checkbox" id="yall" ${cur.size ? '' : 'checked'}> <b>Immer gültig</b></label>
+      <div class="ygrid">${years.map(y => `<label class="ybox ${y === THIS_YEAR ? 'now' : ''}"><input type="checkbox" value="${y}" ${cur.has(y) ? 'checked' : ''}> ${y}</label>`).join('')}</div>
+      <p style="margin:10px 0 0"><button type="button" class="sec" id="ynow">nur ${THIS_YEAR}</button>
+        <button type="button" class="sec" id="ynext">ab ${THIS_YEAR} (6 Jahre)</button></p>`, [
+      { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); res(null); } },
+      { label: 'Übernehmen', onClick: (c) => {
+          const y = [...m.el.querySelectorAll('.ygrid input:checked')].map(i => Number(i.value)).sort();
+          c(); res($('#yall', m.el).checked ? [] : y);
+        } },
+    ]);
+    const boxes = [...m.el.querySelectorAll('.ygrid input')];
+    const sync = () => { $('#yall', m.el).checked = !boxes.some(b => b.checked); };
+    boxes.forEach(b => b.onchange = sync);
+    $('#yall', m.el).onchange = (e) => { if (e.target.checked) boxes.forEach(b => b.checked = false); };
+    $('#ynow', m.el).onclick = () => { boxes.forEach(b => b.checked = Number(b.value) === THIS_YEAR); sync(); };
+    $('#ynext', m.el).onclick = () => { boxes.forEach(b => b.checked = Number(b.value) >= THIS_YEAR && Number(b.value) < THIS_YEAR + 6); sync(); };
+  });
+}
+async function ensureSaved() { return Object.keys(dirty).length ? saveDocs() : true; }
+
+/* =============================================================== Dokumente */
+function viewDocs(el) {
+  if (!ui.ccol) ui.ccol = new Set();
+  if (ui.sub === undefined) ui.sub = true;
+  if (ui.cat && ui.cat !== '__none' && !catById(ui.cat)) ui.cat = '';
+  const n = Object.keys(dirty).length;
+  const selName = ui.cat === '__none' ? 'Ohne Kategorie' : ui.cat ? catPath(ui.cat).join(' › ') : 'Alle Dokumente';
+  el.innerHTML = `
+    <div class="docgrid">
+      <aside class="ctree" id="ctree"></aside>
+      <section>
+        <h2 style="margin-bottom:10px">${esc(selName)}</h2>
+        <div class="bar">
+          <input id="q" type="search" placeholder="Suchen …" value="${esc(ui.q)}">
+          <select id="yf" title="Nach Gültigkeit filtern">
+            <option value="">alle Jahre</option>
+            ${[0, 1, 2].map(k => `<option value="${THIS_YEAR + k}" ${String(ui.year) === String(THIS_YEAR + k) ? 'selected' : ''}>gültig ${THIS_YEAR + k}</option>`).join('')}
+            <option value="nicht" ${ui.year === 'nicht' ? 'selected' : ''}>nicht gültig ${THIS_YEAR}</option>
+          </select>
+          ${ui.cat && ui.cat !== '__none' ? `<label style="font-size:14px;color:var(--muted)"><input type="checkbox" id="sub" ${ui.sub ? 'checked' : ''}> inkl. Unterkategorien</label>` : ''}
+          <span class="grow"></span>
+          <button class="sec" id="scan" title="Neue, geänderte und gelöschte PDFs aus Google Drive übernehmen">↻ Drive einlesen</button>
+          <button class="sec" id="up">⬆ PDFs hochladen</button>
+          <button id="save" ${n ? '' : 'disabled'}>Änderungen speichern${n ? ' (' + n + ')' : ''}</button>
+        </div>
+        <div class="tblwrap"><table>
+          <thead><tr><th>Titel</th><th>Kategorie</th><th>Sort.</th><th>Gruppen</th><th>Gültig</th><th>Aktiv</th><th>Grösse</th><th>Status</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <p style="color:var(--muted);font-size:13px">Tipp: Dokumente mit der Maus auf eine Kategorie links ziehen, um sie dorthin zu verschieben.
+          PDFs vom Computer einfach hierher oder auf eine Kategorie ziehen, um sie hochzuladen.</p>
+        <div id="dropzone" class="dropzone hidden"><div>⬇<br><b>PDFs hier ablegen</b><br><span>→ ${esc(ui.cat && ui.cat !== '__none' ? catPath(ui.cat).join(' › ') : 'automatisch (Hauptordner)')}</span></div></div>
+      </section>
+    </div>`;
+
+  drawTree();
+
+  const order = {};
+  catFlat().forEach(({ c }, i) => order[c.id] = i);
+  const draw = () => {
+    const q = ui.q.toLowerCase();
+    const set = ui.cat && ui.cat !== '__none' ? (ui.sub ? catSubtree(ui.cat) : new Set([ui.cat])) : null;
+    const yOk = (d) => !ui.year ? true : ui.year === 'nicht' ? !validIn(d, THIS_YEAR) : validIn(d, Number(ui.year));
+    const list = D.docs.filter(d => (ui.cat === '__none' ? !hasCat(d) : !set || set.has(d.catId)) && yOk(d) &&
+      (!q || (d.title + ' ' + d.path + ' ' + d.file + ' ' + d.category).toLowerCase().includes(q)))
+      .sort((a, b) => (order[a.catId] ?? 1e9) - (order[b.catId] ?? 1e9) ||
+                      sortKey(a.sort) - sortKey(b.sort) || a.title.localeCompare(b.title, 'de'));
+    /* nach Unterkategorien gruppieren (Reihenfolge wie im Baum) */
+    const groupsUsed = [...new Set(list.map(d => hasCat(d) ? d.catId : ''))];
+    const base = ui.cat && ui.cat !== '__none' ? catPath(ui.cat).length : 0;
+    const head = (cid, cnt) => {
+      const full = cid ? catPath(cid) : ['Ohne Kategorie'];
+      const rel = full.slice(base);
+      const lvl = full.length;
+      const label = rel.length ? rel.join(' › ') : 'direkt in ' + full[full.length - 1];
+      return `<tr class="grphead lvl${lvl}"><td colspan="9" ${cid ? `data-goc="${esc(cid)}" title="Nur diese Kategorie anzeigen"` : ''}>
+        <span class="gh" style="padding-left:${(Math.max(1, lvl - base) - 1) * 18}px">${lvl - base <= 1 && !rel.length ? '📂' : '📁'} ${esc(label)}</span>
+        <span class="gcnt">${cnt}</span></td></tr>`;
+    };
+    let html = '';
+    if (list.length && groupsUsed.length > 1) {
+      let last = null;
+      list.forEach(d => {
+        const g = hasCat(d) ? d.catId : '';
+        if (g !== last) { html += head(g, list.filter(x => (hasCat(x) ? x.catId : '') === g).length); last = g; }
+        html += docRow(d) + secRows(d);
+      });
+    } else html = list.map(d => docRow(d) + secRows(d)).join('');
+    $('#rows').innerHTML = list.length ? html :
+      `<tr><td colspan="9" class="empty">${D.docs.length ? 'Keine Dokumente in dieser Auswahl.' : 'Noch keine Dokumente. PDFs hochladen oder in den Drive-Ordner legen und „Drive einlesen“.'}</td></tr>`;
+  };
+  draw();
+
+  $('#q').oninput = (e) => { ui.q = e.target.value; draw(); };
+  $('#yf').onchange = (e) => { ui.year = e.target.value; draw(); };
+  if ($('#sub')) $('#sub').onchange = (e) => { ui.sub = e.target.checked; draw(); };
+  $('#scan').onclick = () => withBusy($('#scan'), 'Liest ein …', scan).catch(() => {});
+  $('#up').onclick = openUpload;
+  $('#save').onclick = saveDocs;
+
+  $('#rows').onchange = (e) => {
+    const tr = e.target.closest('tr'); if (!tr) return;
+    const d = docById(tr.dataset.id), f = e.target.dataset.f;
+    if (!d) return;
+    if (f === 'title') d.title = e.target.value;
+    if (f === 'catId') { d.catId = e.target.value; d.category = catPath(d.catId).join(' / '); }
+    if (f === 'sort') d.sort = e.target.value === '' ? null : Number(e.target.value);
+    if (f === 'active') d.active = e.target.checked;
+    markDirty(d.id, tr);
+  };
+  $('#rows').onclick = async (e) => {
+    const gh = e.target.closest('[data-goc]');
+    if (gh) { if (!(await ensureSaved())) return; ui.cat = gh.dataset.goc; render(); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const tr = b.closest('tr'), d = docById(tr.dataset.id);
+    if (b.dataset.a === 'groups') {
+      d.groups = await pickGroups(d.groups);
+      b.textContent = gLabel(d.groups); markDirty(d.id, tr);
+    }
+    if (b.dataset.a === 'years') {
+      const y = await pickYears(d.years);
+      if (y === null) return;
+      d.years = y; b.textContent = yLabel(y);
+      b.classList.toggle('off', !validIn(d, THIS_YEAR));
+      tr.classList.toggle('notnow', !validIn(d, THIS_YEAR));
+      markDirty(d.id, tr);
+    }
+    if (b.dataset.a === 'bm') openBookmark({ docId: d.id, groups: d.groups.slice() }, { autoView: true });
+    if (b.dataset.a === 'view') pickRange(d.id, null, null, { readonly: true });
+    if (b.dataset.a === 'exp') { ui.open.has(d.id) ? ui.open.delete(d.id) : ui.open.add(d.id); draw(); }
+    if (b.dataset.a === 'secedit') openBookmark(D.bookmarks.find(x => x.id === b.dataset.bm));
+    if (b.dataset.a === 'secview') previewSection(D.bookmarks.find(x => x.id === b.dataset.bm));
+    if (b.dataset.a === 'del') {
+      if (dirty[d.id]) return toast('Zuerst Änderungen speichern.', true);
+      if (!(await confirmBox('Dokument löschen', `„${esc(d.title)}“ in den Papierkorb von Google Drive verschieben?<br><br>Zugehörige Lesezeichen werden ebenfalls gelöscht. Auf den Tablets verschwindet es nach dem nächsten Veröffentlichen.`, 'Löschen', 'danger'))) return;
+      D = await api('adminTrashDoc', d.id); toast('Gelöscht'); render();
+    }
+  };
+  /* PDFs vom Computer auf die Liste ziehen */
+  const sec = el.querySelector('.docgrid > section');
+  const isFiles = (e) => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
+  let depth = 0;
+  sec.addEventListener('dragenter', (e) => { if (!isFiles(e)) return; depth++; $('#dropzone').classList.remove('hidden'); });
+  sec.addEventListener('dragleave', (e) => { if (!isFiles(e)) return; if (--depth <= 0) { depth = 0; $('#dropzone').classList.add('hidden'); } });
+  sec.addEventListener('dragover', (e) => { if (isFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  sec.addEventListener('drop', (e) => {
+    if (!isFiles(e)) return;
+    e.preventDefault(); depth = 0; $('#dropzone').classList.add('hidden');
+    dropFiles(e.dataTransfer.files, ui.cat && ui.cat !== '__none' ? ui.cat : '');
+  });
+
+  /* Dokumente ziehen */
+  $('#rows').addEventListener('dragstart', (e) => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr || tr.classList.contains('secs')) return;
+    e.dataTransfer.setData('text/kls-doc', tr.dataset.id);
+    e.dataTransfer.effectAllowed = 'move';
+    document.body.classList.add('dragging');
+  });
+  $('#rows').addEventListener('dragend', () => document.body.classList.remove('dragging'));
+}
+
+function drawTree() {
+  const box = $('#ctree');
+  const count = {};
+  D.docs.forEach(d => { if (hasCat(d)) catPath(d.catId).length && (count[d.catId] = (count[d.catId] || 0) + 1); });
+  const total = (id) => [...catSubtree(id)].reduce((s, x) => s + (count[x] || 0), 0);
+  const none = D.docs.filter(d => !hasCat(d)).length;
+  const max = D.maxLevel || 3;
+  const node = (c, level) => {
+    const kids = catChildren(c.id);
+    const col = ui.ccol.has(c.id);
+    return `<div class="cnode lvl${level} ${ui.cat === c.id ? 'sel' : ''}" data-cid="${esc(c.id)}" draggable="true" style="padding-left:${6 + (level - 1) * 16}px">
+        <span class="tw" data-c="toggle">${kids.length ? (col ? '▸' : '▾') : ''}</span>
+        <span class="nm">${esc(c.name)}</span><span class="cnt">${total(c.id)}</span>
+        <span class="acts">
+          ${level < max ? `<button data-c="add" title="Unterkategorie anlegen">＋</button>` : ''}
+          <button data-c="ren" title="Umbenennen">✏️</button>
+          <button data-c="up" title="Nach oben">↑</button><button data-c="down" title="Nach unten">↓</button>
+          <button data-c="del" title="Löschen">🗑</button>
+        </span></div>` + (col ? '' : kids.map(k => node(k, level + 1)).join(''));
+  };
+  box.innerHTML = `
+    <div class="cthead"><b>Kategorien</b><button class="sec" data-c="add" data-root="1" title="Neue Hauptkategorie">＋ Hauptkategorie</button></div>
+    <div class="cnode root ${!ui.cat ? 'sel' : ''}" data-cid="" title="Hierher ziehen = Kategorie wird Hauptkategorie">📚 <span class="nm">Alle Dokumente</span><span class="cnt">${D.docs.length}</span></div>
+    ${catChildren('').map(c => node(c, 1)).join('') || '<p style="color:var(--muted);font-size:13px;padding:6px">Noch keine Kategorien.</p>'}
+    ${none ? `<div class="cnode ${ui.cat === '__none' ? 'sel' : ''}" data-cid="__none">⚠ <span class="nm">Ohne Kategorie</span><span class="cnt">${none}</span></div>` : ''}
+    <p class="ctip">Max. ${max} Ebenen: Hauptkategorie › Unterkategorie › Unterkategorie. Kategorien lassen sich auch per Ziehen verschieben.</p>`;
+
+  box.onclick = async (e) => {
+    const btn = e.target.closest('[data-c]');
+    const nd = e.target.closest('.cnode');
+    const id = nd ? nd.dataset.cid : '';
+    if (btn && btn.dataset.c === 'toggle') { ui.ccol.has(id) ? ui.ccol.delete(id) : ui.ccol.add(id); drawTree(); return; }
+    if (btn && btn.dataset.c === 'add') return catDialog({ parent: btn.dataset.root ? '' : id });
+    if (btn && btn.dataset.c === 'ren') return catDialog(catById(id));
+    if (btn && (btn.dataset.c === 'up' || btn.dataset.c === 'down')) {
+      if (!(await ensureSaved())) return;
+      D = await api('adminMoveCategory', id, btn.dataset.c === 'up' ? -1 : 1); render();
+      flash(`.cnode[data-cid="${CSS.escape(id)}"]`); return;
+    }
+    if (btn && btn.dataset.c === 'del') {
+      const c = catById(id);
+      if (!(await confirmBox('Kategorie löschen', `Kategorie „${esc(c.name)}“ löschen?<br><br>Das geht nur, wenn sie leer ist (keine Dokumente, keine Unterkategorien).`, 'Löschen', 'danger'))) return;
+      if (!(await ensureSaved())) return;
+      D = await api('adminDeleteCategory', id); ui.cat = ''; render(); savedAnim('Gelöscht', c.name); return;
+    }
+    if (nd) { ui.cat = id; render(); }
+  };
+
+  /* Ziehen & Ablegen: Dokumente und Kategorien */
+  box.addEventListener('dragstart', (e) => {
+    const nd = e.target.closest('.cnode[data-cid]');
+    if (!nd || !nd.dataset.cid || nd.dataset.cid === '__none') return;
+    e.dataTransfer.setData('text/kls-cat', nd.dataset.cid);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  box.addEventListener('dragover', (e) => {
+    const nd = e.target.closest('.cnode'); if (!nd || nd.dataset.cid === '__none') return;
+    const types = [...e.dataTransfer.types];
+    if (types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.querySelectorAll('.drop').forEach(x => x !== nd && x.classList.remove('drop')); nd.classList.add('drop'); return; }
+    if (!types.includes('text/kls-doc') && !types.includes('text/kls-cat')) return;
+    if (types.includes('text/kls-doc') && !nd.dataset.cid) return;   /* Dokumente nicht auf "Alle" */
+    e.preventDefault();
+    box.querySelectorAll('.drop').forEach(x => x !== nd && x.classList.remove('drop'));
+    nd.classList.add('drop');
+  });
+  box.addEventListener('dragleave', (e) => { const nd = e.target.closest('.cnode'); if (nd && !nd.contains(e.relatedTarget)) nd.classList.remove('drop'); });
+  box.addEventListener('drop', async (e) => {
+    const nd = e.target.closest('.cnode'); if (!nd) return;
+    e.preventDefault(); nd.classList.remove('drop');
+    document.body.classList.remove('dragging');
+    const target = nd.dataset.cid;
+    if (e.dataTransfer.files && e.dataTransfer.files.length) { dropFiles(e.dataTransfer.files, target === '__none' ? '' : target); return; }
+    const docId = e.dataTransfer.getData('text/kls-doc');
+    const catId = e.dataTransfer.getData('text/kls-cat');
+    if (docId && target) {
+      const d = docById(docId); if (!d || d.catId === target) return;
+      d.catId = target; d.category = catPath(target).join(' / ');
+      dirty[d.id] = true;
+      if (await saveDocs()) savedAnim('Verschoben', `${d.title} → ${catPath(target).join(' › ')}`);
+      flash(`.cnode[data-cid="${CSS.escape(target)}"]`);
+    } else if (catId && catId !== target) {
+      if (!(await ensureSaved())) return;
+      try {
+        D = await api('adminReparentCategory', catId, target);
+        render();
+        savedAnim('Verschoben', catById(catId) ? catPath(catId).join(' › ') : '');
+        flash(`.cnode[data-cid="${CSS.escape(catId)}"]`);
+      } catch (err) { /* Meldung kam schon */ }
+    }
+  });
+}
+
+/* =============================================================== PDFs per Drag & Drop */
+async function dropFiles(fileList, catId) {
+  const max = D.status.maxMb;
+  const all = [...fileList];
+  const files = all.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  if (!files.length) return toast('Nur PDF-Dateien können hochgeladen werden.', true);
+  if (!(await ensureSaved())) return;
+  const target = catId ? catPath(catId).join(' › ') : 'automatisch (Hauptordner)';
+  const panel = document.createElement('div');
+  panel.className = 'uppanel';
+  panel.innerHTML = `<div class="uph"><span class="spin dark"></span><b>PDFs hochladen</b><span class="upx">→ ${esc(target)}</span></div><div class="upl"></div>`;
+  document.body.appendChild(panel);
+  const ul = panel.querySelector('.upl');
+  all.filter(f => !files.includes(f)).forEach(f => ul.insertAdjacentHTML('beforeend', `<div class="bad">✗ ${esc(f.name)} – kein PDF</div>`));
+  const ids = [];
+  for (const f of files) {
+    const line = document.createElement('div');
+    line.innerHTML = `<span class="spin dark sm"></span>${esc(f.name)}`;
+    ul.appendChild(line); ul.scrollTop = ul.scrollHeight;
+    if (f.size > max * 1048576) { line.className = 'bad'; line.textContent = `✗ ${f.name} – grösser als ${max} MB`; continue; }
+    try {
+      const r = await gs('adminUploadCat', T, catId || '', f.name, await fileToB64(f));
+      ids.push(r.id);
+      line.className = 'ok'; line.textContent = '✓ ' + f.name;
+    } catch (e) {
+      line.className = 'bad'; line.textContent = `✗ ${f.name} – ${String(e.message || e).replace(/^Error:\s*/, '')}`;
+    }
+  }
+  panel.querySelector('.uph').innerHTML = `<b>${ids.length} von ${files.length} hochgeladen</b><span class="upx">Liste wird aktualisiert …</span>`;
+  if (ids.length) {
+    try {
+      const r = await api('adminScan'); D = r.data;
+      if (catId) {
+        const ch = D.docs.filter(d => ids.includes(d.id)).map(d => Object.assign(d, { catId }));
+        if (ch.length) D = await api('adminSaveDocs', ch);
+      }
+      if (catId && ui.cat !== catId && !(ui.cat && catSubtree(ui.cat).has(catId))) ui.cat = catId;
+      render();
+      panel.querySelector('.upx').textContent = 'Fertig – nicht vergessen: Veröffentlichen';
+      savedAnim('Hochgeladen', `${ids.length} PDF${ids.length > 1 ? 's' : ''} → ${target}`);
+      flash(ids.map(id => `#rows tr[data-id="${CSS.escape(id)}"]`).join(','));
+    } catch (e) { /* Meldung kam schon */ }
+  }
+  setTimeout(() => panel.classList.add('gone'), ids.length === files.length ? 2500 : 8000);
+  setTimeout(() => panel.remove(), ids.length === files.length ? 3000 : 8500);
+}
+
+function catDialog(c) {
+  const isNew = !c.id;
+  const parentPath = c.parent ? catPath(c.parent).join(' › ') : '';
+  const m = modal(isNew ? (c.parent ? 'Neue Unterkategorie' : 'Neue Hauptkategorie') : 'Kategorie umbenennen', `
+    ${isNew && c.parent ? `<p style="margin-top:0;color:var(--muted)">unter: <b>${esc(parentPath)}</b></p>` : ''}
+    <label>Name<input id="cn" value="${esc(c.name || '')}" placeholder="z. B. Traktoren"></label>`, [
+    { label: 'Abbrechen', cls: 'sec' },
+    { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
+        const name = $('#cn', m.el).value.trim();
+        if (!(await ensureSaved())) return;
+        const before = new Set(D.categories.map(x => x.id));
+        D = await api('adminSaveCategory', isNew ? { name, parent: c.parent || '' } : { id: c.id, name });
+        const id = isNew ? (D.categories.find(x => !before.has(x.id)) || {}).id : c.id;
+        if (c.parent) ui.ccol.delete(c.parent);
+        close(); render();
+        savedAnim('Gespeichert', name);
+        if (id) flash(`.cnode[data-cid="${CSS.escape(id)}"]`);
+      } },
+  ]);
+  $('#cn', m.el).addEventListener('keydown', (e) => { if (e.key === 'Enter') m.el.querySelector('.foot button:last-child').click(); });
+}
+
+function docRow(d) {
+  const st = { 'neu': 'info', 'geändert': 'warn', 'OK': 'ok', 'zu gross': 'err' }[d.status] || 'grey';
+  const now = validIn(d, THIS_YEAR);
+  return `<tr data-id="${esc(d.id)}" class="${dirty[d.id] ? 'dirty' : ''} ${now ? '' : 'notnow'}" draggable="true">
+    <td><span class="grip" title="Ziehen, um in eine Kategorie zu verschieben">⠿</span><input type="text" data-f="title" value="${esc(d.title)}"><div class="sub">${esc(d.path ? d.path + ' / ' : '')}${esc(d.file)}
+      · <button class="chip" data-a="exp" style="padding:1px 8px">${ui.open.has(d.id) ? '▾' : '▸'} ${D.bookmarks.filter(x => x.docId === d.id).length} Abschnitte</button></div></td>
+    <td><select data-f="catId" style="max-width:220px">${hasCat(d) ? '' : '<option value="">– wählen –</option>'}${catOptions(d.catId)}</select></td>
+    <td><input type="number" class="num" data-f="sort" value="${d.sort === null ? '' : d.sort}"></td>
+    <td><button class="chip" data-a="groups">${esc(gLabel(d.groups))}</button></td>
+    <td><button class="chip yr ${now ? '' : 'off'}" data-a="years" title="${now ? 'In diesem Jahr gültig' : 'Im Jahr ' + THIS_YEAR + ' nicht gültig – wird auf den Tablets nicht angezeigt'}">${esc(yLabel(d.years))}</button></td>
+    <td style="text-align:center"><input type="checkbox" data-f="active" ${d.active ? 'checked' : ''}></td>
+    <td class="nowrap">${d.sizeMb} MB</td>
+    <td><span class="b ${st}">${esc(d.status)}</span></td>
+    <td class="nowrap">
+      <button class="ico" data-a="view" title="Ansehen mit Abschnitten">👁</button>
+      <button class="ico" data-a="bm" title="Abschnitt aus diesem Dokument">🔖</button>
+      <button class="ico" data-a="del" title="Löschen">🗑</button>
+    </td></tr>`;
+}
+
+function secRows(d) {
+  if (!ui.open.has(d.id)) return '';
+  const s = docSections(D.bookmarks.filter(x => x.docId === d.id));
+  return `<tr data-id="${esc(d.id)}" class="secs"><td colspan="9" style="background:#f6f8f4;padding:8px 10px 10px 34px">
+    ${s.map(b => `<div class="secline" data-bm="${esc(b.id)}" style="display:flex;align-items:center;gap:10px;padding:3px 6px;border-radius:6px">
+        <span style="width:12px;height:12px;border-radius:3px;background:${b.color};display:inline-block"></span><b style="min-width:220px">${esc(b.title)}</b>
+        <span class="b grey">S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</span>
+        <span style="color:var(--muted);font-size:13px">${esc(b.category)} · ${esc(gLabel(b.groups))}${b.active ? '' : ' · aus'}</span>
+        <button class="ico" data-a="secview" data-bm="${esc(b.id)}" title="Vorschau des Abschnitts">👁</button>
+        <button class="ico" data-a="secedit" data-bm="${esc(b.id)}" title="Bearbeiten">✏️</button></div>`).join('')
+      || '<div style="color:var(--muted)">Noch keine Abschnitte.</div>'}
+    <button class="sec" data-a="bm" style="margin-top:6px">+ Abschnitt aus diesem PDF</button></td></tr>`;
+}
+
+function markDirty(id, tr) {
+  dirty[id] = true;
+  if (tr) tr.classList.add('dirty');
+  const n = Object.keys(dirty).length, s = $('#save');
+  if (s) { s.disabled = false; s.textContent = `Änderungen speichern (${n})`; }
+  renderPub();
+}
+
+async function saveDocs() {
+  const ids = Object.keys(dirty);
+  if (!ids.length) return true;
+  try {
+    await withBusy($('#save'), 'Speichert …', async () => {
+      D = await api('adminSaveDocs', ids.map(id => docById(id)).filter(Boolean));
+    });
+    dirty = {};
+    await refreshAll();
+    savedAnim('Gespeichert', `${ids.length} Dokument${ids.length > 1 ? 'e' : ''}`);
+    flash(ids.map(id => `#rows tr[data-id="${CSS.escape(id)}"]`).join(','));
+    setTimeout(() => { const p = $('#pubBtn'); if (p) p.classList.add('pulse'); }, 900);
+    return true;
+  } catch (e) { return false; }
+}
+
+async function scan() {
+  if (Object.keys(dirty).length && !(await saveDocs())) return;
+  const r = await api('adminScan');
+  D = r.data;
+  const x = r.result;
+  toast(`${x.total} PDFs · ${x.neu} neu · ${x.geaendert} geändert · ${x.entfernt} entfernt${x.zuGross ? ' · ' + x.zuGross + ' zu gross' : ''}`);
+  render();
+}
+
+async function openUpload() {
+  if (Object.keys(dirty).length && !(await saveDocs())) return;
+  const folders = await api('adminFolders');
+  const max = D.status.maxMb;
+  modal('PDFs hochladen', `
+    <label>Zielordner
+      <select id="uf">${folders.map(f => `<option value="${esc(f.id)}">${esc(f.path || '(Hauptordner KLSnote)')}</option>`).join('')}</select></label>
+    <label>Neuer Unterordner im gewählten Ordner (optional)
+      <input id="unf" placeholder="z. B. Traktoren"></label>
+    <label>Kategorie in KLSnote
+      <select id="ucat"><option value="">automatisch aus dem Ordner</option>${catOptions(ui.cat && ui.cat !== '__none' ? ui.cat : '')}</select></label>
+    <label>Dateien (nur PDF, max. ${max} MB pro Datei)
+      <input type="file" id="ufile" accept="application/pdf,.pdf" multiple></label>
+    <div id="uprog"></div>`, [
+    { label: 'Schliessen', cls: 'sec' },
+    { label: 'Hochladen', busy: 'Lädt hoch …', onClick: async (close, btn) => {
+        const files = [...$('#ufile').files];
+        if (!files.length) return toast('Bitte Dateien wählen.', true);
+        const prog = $('#uprog'); prog.innerHTML = '';
+        let folderId = $('#uf').value;
+        const nf = $('#unf').value.trim();
+        if (nf) { folderId = (await api('adminCreateFolder', folderId, nf)).id; $('#unf').value = ''; }
+        let ok = 0;
+        const upIds = [];
+        const ucat = $('#ucat').value;
+        for (const f of files) {
+          const line = document.createElement('div');
+          line.textContent = '⏳ ' + f.name; prog.appendChild(line);
+          if (f.size > max * 1048576) { line.textContent = `✗ ${f.name} – grösser als ${max} MB`; continue; }
+          try {
+            const b64 = await fileToB64(f);
+            const r = await api('adminUpload', folderId, f.name, b64);
+            upIds.push(r.id);
+            line.textContent = '✓ ' + f.name; ok++;
+          } catch (e) { line.textContent = '✗ ' + f.name + ' – Fehler'; }
+        }
+        if (ok) {
+          const r = await api('adminScan'); D = r.data;
+          if (ucat) {                                    /* gewählte Kategorie zuweisen */
+            const ch = D.docs.filter(d => upIds.includes(d.id)).map(d => Object.assign(d, { catId: ucat }));
+            if (ch.length) D = await api('adminSaveDocs', ch);
+          }
+          render();
+          savedAnim('Hochgeladen', `${ok} PDF${ok > 1 ? 's' : ''} – Titel prüfen, dann veröffentlichen`);
+        }
+      } },
+  ]);
+}
+
+function openApkUpload() {
+  const cur = D.status.app ? D.status.app.version : '';
+  const seen = D.users.map(u => u.appVersion).filter(Boolean).sort(cmpVer).pop() || '';
+  const m = modal('Neue App-Version bereitstellen', `
+    <p style="margin-top:0;color:var(--muted)">Die APK aus GitHub (Actions → Artifacts, ZIP entpacken → <b>KLSnote.apk</b>).
+      Die Tablets zeigen danach „Update verfügbar“ und installieren sie mit einem Tipp.</p>
+    <label>APK-Datei<input type="file" id="apkF" accept=".apk,application/vnd.android.package-archive"></label>
+    <label>Version (genau wie in dieser App-Version, z. B. 0.12.0)<input id="apkV" placeholder="z. B. 0.12.0" value=""></label>
+    <p style="margin:-6px 0 12px;font-size:13px;color:var(--muted)">${cur ? 'Zuletzt bereitgestellt: ' + esc(cur) + '. ' : ''}${seen ? 'Neueste auf einem Tablet gemeldete Version: ' + esc(seen) + '.' : ''}
+      Die Version steht auf dem Tablet unter ⚙ und in <code>www/app.js</code> (APP_VERSION).</p>
+    <label>Was ist neu? (optional, wird auf den Tablets angezeigt)<input id="apkN" placeholder="z. B. Favoriten, geteilter Bildschirm"></label>
+    <div id="apkP" style="font-size:14px"></div>`, [
+    { label: 'Abbrechen', cls: 'sec' },
+    { label: 'Bereitstellen', busy: 'Lädt hoch …', onClick: async (close) => {
+        const f = $('#apkF', m.el).files[0];
+        const v = $('#apkV', m.el).value.trim();
+        if (!f) return toast('Bitte die APK-Datei wählen.', true);
+        if (!/\.apk$/i.test(f.name)) return toast('Bitte eine .apk-Datei wählen (nicht die ZIP-Datei).', true);
+        if (cur && cmpVer(v, cur) <= 0 && !(await confirmBox('Version prüfen', `Version ${esc(v)} ist nicht neuer als ${esc(cur)}. Trotzdem bereitstellen?`, 'Ja'))) return;
+        $('#apkP', m.el).textContent = `Lade ${(f.size / 1048576).toFixed(1)} MB hoch …`;
+        D = await api('adminUploadApk', v, $('#apkN', m.el).value, await fileToB64(f));
+        close(); render(); savedAnim('Bereitgestellt', 'App-Version ' + v);
+      } },
+  ]);
+  /* Version aus dem Dateinamen übernehmen, falls enthalten (z. B. KLSnote-0.12.0.apk) */
+  $('#apkF', m.el).onchange = (e) => {
+    const mt = (e.target.files[0] || {}).name && e.target.files[0].name.match(/(\d+\.\d+\.\d+)/);
+    if (mt && !$('#apkV', m.el).value) $('#apkV', m.el).value = mt[1];
+  };
+}
+
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1]);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+/* =============================================================== Lesezeichen */
+function viewBms(el) {
+  el.innerHTML = `
+    <h2>Lesezeichen</h2>
+    <p style="color:var(--muted);margin-top:-6px">Lesezeichen sind Auszüge aus einem Dokument (Seite von–bis). Sie erscheinen auf den Tablets im Bereich „Lesezeichen“.</p>
+    <div class="bar">
+      <input id="bq" type="search" placeholder="Suchen …" value="${esc(ui.bq)}">
+      <span class="grow"></span>
+      <button id="bnew">+ Neues Lesezeichen</button>
+    </div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>Titel</th><th>Dokument</th><th>Seiten</th><th>Kategorie</th><th>Sort.</th><th>Gruppen</th><th>Aktiv</th><th></th></tr></thead>
+      <tbody id="brows"></tbody>
+    </table></div>`;
+  const draw = () => {
+    const q = ui.bq.toLowerCase();
+    const list = D.bookmarks.filter(b => {
+      const d = docById(b.docId);
+      return !q || (b.title + ' ' + b.category + ' ' + (d ? d.title : '')).toLowerCase().includes(q);
+    }).sort((a, b) => a.category.localeCompare(b.category, 'de') || sortKey(a.sort) - sortKey(b.sort) || a.title.localeCompare(b.title, 'de'));
+    $('#brows').innerHTML = list.length ? list.map(b => {
+      const d = docById(b.docId);
+      return `<tr data-id="${esc(b.id)}">
+        <td><b>${esc(b.title)}</b></td>
+        <td>${d ? esc(d.title) + `<div class="sub">${esc(d.category)}</div>` : '<span class="b err">Dokument fehlt</span>'}</td>
+        <td class="nowrap">S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</td>
+        <td>${esc(b.category)}</td>
+        <td>${b.sort === null ? '' : b.sort}</td>
+        <td><span class="chip">${esc(gLabel(b.groups))}</span></td>
+        <td>${b.active ? '<span class="b ok">aktiv</span>' : '<span class="b grey">aus</span>'}</td>
+        <td class="nowrap">
+          ${d ? `<button class="ico" data-a="view" title="Vorschau des Abschnitts">👁</button>` : ''}
+          <button class="ico" data-a="edit" title="Bearbeiten">✏️</button>
+          <button class="ico" data-a="del" title="Löschen">🗑</button></td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="empty">${D.bookmarks.length ? 'Keine Treffer.' : 'Noch keine Lesezeichen.'}</td></tr>`;
+  };
+  draw();
+  $('#bq').oninput = (e) => { ui.bq = e.target.value; draw(); };
+  $('#bnew').onclick = () => openBookmark({});
+  $('#brows').onclick = async (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const bm = D.bookmarks.find(x => x.id === b.closest('tr').dataset.id);
+    if (b.dataset.a === 'edit') openBookmark(bm);
+    if (b.dataset.a === 'view') previewSection(bm);
+    if (b.dataset.a === 'del') {
+      if (!(await confirmBox('Lesezeichen löschen', `„${esc(bm.title)}“ löschen?`, 'Löschen', 'danger'))) return;
+      D = await api('adminDeleteBookmark', bm.id); toast('Gelöscht'); render();
+    }
+  };
+}
+
+function openBookmark(b, opts) {
+  b = Object.assign({ id: '', title: '', docId: '', from: 1, to: 1, fromY: 0, toY: 1, category: 'Lesezeichen', sort: null, groups: ['alle'], active: true }, b);
+  let groups = b.groups.slice();
+  const docs = D.docs.slice().sort((x, y) => x.category.localeCompare(y.category, 'de') || x.title.localeCompare(y.title, 'de'));
+  const cats = uniq(D.bookmarks.map(x => x.category).concat('Lesezeichen'));
+  const m = modal(b.id ? 'Lesezeichen bearbeiten' : 'Neues Lesezeichen', `
+    <label>Titel<input id="bt" value="${esc(b.title)}" placeholder="z. B. Ölwechsel Motor"></label>
+    <label>Dokument<select id="bd"><option value="">– Dokument wählen –</option>
+      ${docs.map(d => `<option value="${esc(d.id)}" ${d.id === b.docId ? 'selected' : ''}>${esc(d.category)} – ${esc(d.title)}</option>`).join('')}</select></label>
+    <div class="row2">
+      <label>Seite von<input id="bf" type="number" min="1" value="${b.from}"></label>
+      <label>Seite bis<input id="bto" type="number" min="1" value="${b.to}"></label>
+    </div>
+    <p style="margin:-4px 0 14px"><button type="button" class="sec" id="bview">📖 Im PDF auswählen (Start / Ende)</button>
+      <span id="bpart" style="margin-left:8px;color:var(--muted);font-size:13px"></span></p>
+    <div class="row2">
+      <label>Kategorie<input id="bc" list="bmcats" value="${esc(b.category)}"></label>
+      <label>Sortierung<input id="bs" type="number" value="${b.sort === null ? '' : b.sort}"></label>
+    </div>
+    <datalist id="bmcats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <label>Sichtbar für Gruppen<br><button type="button" class="chip" id="bg" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
+    <label class="chk"><input type="checkbox" id="ba" ${b.active ? 'checked' : ''}> Aktiv</label>
+    <p id="bpv" style="margin:0"></p>`, [
+    { label: 'Abbrechen', cls: 'sec', onClick: (close) => {
+        close();
+        if (opts && opts.returnTo === 'viewer' && b.docId) pickRange(b.docId, b.id ? b : null, null, { readonly: true });
+      } },
+    { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
+        const before = new Set(D.bookmarks.map(x => x.id));
+        const obj = {
+          id: b.id, title: $('#bt', m.el).value, docId: $('#bd', m.el).value,
+          from: Number($('#bf', m.el).value), to: Number($('#bto', m.el).value), fromY, toY,
+          category: $('#bc', m.el).value, sort: $('#bs', m.el).value === '' ? null : Number($('#bs', m.el).value),
+          groups, active: $('#ba', m.el).checked,
+        };
+        if (obj.to < obj.from) return toast('„Seite bis“ muss grösser oder gleich „Seite von“ sein.', true);
+        D = await api('adminSaveBookmark', obj);
+        const id = b.id || (D.bookmarks.find(x => !before.has(x.id)) || {}).id;
+        /* nächster neuer Abschnitt startet am Ende dieses Abschnitts */
+        viewPos[obj.docId] = { p: obj.to, y: Math.max(0, (obj.toY == null ? 1 : obj.toY) - 0.08) };
+        if (view === 'docs') ui.open.add(obj.docId);
+        close();
+        await refreshAll();
+        savedAnim('Gespeichert', obj.title);
+        if (id) flash(`#brows tr[data-id="${CSS.escape(id)}"], .secline[data-bm="${CSS.escape(id)}"]`);
+        if (opts && opts.returnTo === 'viewer') {        /* zurück ins Dokument, an den gespeicherten Abschnitt */
+          const nb = D.bookmarks.find(x => x.id === id) || obj;
+          setTimeout(() => pickRange(obj.docId, nb, null, { readonly: true }), 600);
+        }
+      } },
+  ]);
+  $('#bg', m.el).onclick = async () => { groups = await pickGroups(groups); $('#bg', m.el).textContent = gLabel(groups); };
+  const pv = () => {
+    const id = $('#bd', m.el).value;
+    $('#bpv', m.el).innerHTML = id ? `<a href="https:\/\/drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank">Dokument in neuem Tab ansehen, um Seitenzahlen zu prüfen ↗</a>` : '';
+  };
+  $('#bd', m.el).onchange = () => {
+    pv();
+    const d = docById($('#bd', m.el).value);
+    if (d && !b.id) groups = d.groups.slice(), $('#bg', m.el).textContent = gLabel(groups);
+  };
+  let fromY = b.fromY || 0, toY = b.toY == null ? 1 : b.toY;
+  const part = () => {
+    const t = [];
+    if (fromY > 0) t.push(`Start bei ${Math.round(fromY * 100)} % der Seite`);
+    if (toY < 1) t.push(`Ende bei ${Math.round(toY * 100)} % der Seite`);
+    $('#bpart', m.el).textContent = t.length ? '✂ ' + t.join(', ') : '';
+  };
+  $('#bf', m.el).onchange = () => { fromY = 0; part(); if (Number($('#bto', m.el).value) < Number($('#bf', m.el).value)) $('#bto', m.el).value = $('#bf', m.el).value; };
+  $('#bto', m.el).onchange = () => { toY = 1; part(); };
+  part();
+  let picked = !!b.id;
+  const openViewer = async () => {
+    const id = $('#bd', m.el).value;
+    if (!id) return toast('Zuerst ein Dokument wählen.', true);
+    const r = await pickRange(id, picked ? { from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY } : null, b.id);
+    if (!r) return;
+    picked = true;
+    $('#bf', m.el).value = r.from; $('#bto', m.el).value = r.to;
+    fromY = r.fromY; toY = r.toY; part();
+    if (!$('#bt', m.el).value.trim()) $('#bt', m.el).focus();
+  };
+  $('#bview', m.el).onclick = openViewer;
+  pv();
+  if (opts && opts.autoView && b.docId) openViewer();
+}
+
+/* =============================================================== Abschnitts-Farben */
+const SEC_COLORS = ['#2f6b3a', '#1d5a9a', '#b3261e', '#a15c00', '#6a3d9a', '#00838f', '#c2185b', '#5d4037'];
+/** Abschnitte eines Dokuments sortiert, mit Farbe und Verschachtelungs-Ebene */
+function docSections(list) {
+  const key = (p, y) => p + y;
+  const out = list.slice().sort((a, b) => a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'))
+    .map((b, i) => Object.assign({}, b, { color: SEC_COLORS[i % SEC_COLORS.length], level: 0 }));
+  out.forEach((b, i) => {
+    const st = key(b.from, b.fromY || 0);
+    b.level = out.slice(0, i).filter(o => key(o.to, o.toY == null ? 1 : o.toY) > st).length;
+  });
+  return out;
+}
+/** HTML der farbigen Rahmen für eine Seite */
+function secBoxes(secs, p, clickable) {
+  return secs.filter(b => p >= b.from && p <= b.to).map(b => {
+    const t = p === b.from ? (b.fromY || 0) : 0, e = p === b.to ? (b.toY == null ? 1 : b.toY) : 1;
+    const ins = 4 + b.level * 7;
+    return `<div class="secbox" style="top:${t * 100}%;height:${(e - t) * 100}%;left:${ins}px;right:${ins}px;border-color:${b.color};` +
+      `border-top-width:${p === b.from ? 3 : 0}px;border-bottom-width:${p === b.to ? 3 : 0}px;background:${b.color}0d">` +
+      (p === b.from ? `<span class="seclabel" data-sec="${esc(b.id)}" style="background:${b.color}" ${clickable ? '' : 'data-noclick="1"'}>` +
+        `${esc(b.title)} · S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</span>` : '') + '</div>';
+  }).join('');
+}
+
+/* =============================================================== Abschnitt-Vorschau */
+/** Zeigt nur den Abschnitt (Seiten zugeschnitten auf Start/Ende), wie auf dem Tablet */
+function previewSection(bm) {
+  if (!bm) return;
+  const d = docById(bm.docId);
+  const sec = docSections(D.bookmarks.filter(x => x.docId === bm.docId)).find(x => x.id === bm.id) || Object.assign({ color: SEC_COLORS[0] }, bm);
+  const fromY = sec.fromY || 0, toY = sec.toY == null ? 1 : sec.toY;
+  const ov = document.createElement('div');
+  ov.className = 'ov vov';
+  ov.innerHTML = `<div class="dlg viewer" style="width:min(980px,100%)">
+    <h3><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${sec.color};vertical-align:-1px;margin-right:8px"></span>
+      Vorschau – ${esc(sec.title)} <span style="color:var(--muted);font-weight:400">· ${esc(d ? d.title : '')} · S. ${sec.from}${sec.to > sec.from ? '–' + sec.to : ''}</span></h3>
+    <div class="vbar">
+      <button class="sec" data-a="zout" title="Verkleinern">−</button>
+      <button class="sec" data-a="zin" title="Vergrössern">+</button>
+      <span style="color:var(--muted);font-size:13px">So erscheint der Abschnitt auf dem Tablet.</span>
+      <span class="grow"></span>
+      <button class="sec" data-a="big" id="pbig" title="Vorschau gross über den ganzen Bildschirm">⤢ Grossformat</button>
+      <button class="sec" data-a="whole">Im ganzen Dokument zeigen</button>
+      <button class="sec" data-a="edit">✏️ Bearbeiten</button>
+    </div>
+    <div class="vbody"><div class="vmain" id="pmain"><p class="empty">Wird geladen …</p></div></div>
+    <div class="foot"><button data-a="close">Schliessen</button></div></div>`;
+  document.body.appendChild(ov);
+  const main = ov.querySelector('#pmain');
+  let pdf = null, loading = null, zoom = 1;
+  const close = () => { try { loading && loading.destroy(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+
+  const draw = async () => {
+    const p1 = (await pdf.getPage(1)).getViewport({ scale: 1 });
+    const big = ov.classList.contains('big');
+    const w = Math.round(Math.min(main.clientWidth - 40, big ? 1600 : 760) * zoom);
+    const from = Math.min(sec.from, pdf.numPages), to = Math.min(Math.max(sec.to, from), pdf.numPages);
+    main.innerHTML = '';
+    for (let p = from; p <= to; p++) {
+      const y0 = p === from ? fromY : 0, y1 = p === to ? toY : 1;
+      const lab = document.createElement('div');
+      lab.className = 'plab'; lab.textContent = 'Seite ' + p + (y0 > 0 || y1 < 1 ? ' (Ausschnitt)' : '');
+      const box = document.createElement('div');
+      box.className = 'vpage pcrop';
+      box.style.width = w + 'px';
+      box.style.height = Math.round(w * p1.height / p1.width * (y1 - y0)) + 'px';
+      box.style.outline = `3px solid ${sec.color}`;
+      main.appendChild(lab); main.appendChild(box);
+      const page = await pdf.getPage(p);
+      const v1 = page.getViewport({ scale: 1 });
+      const fullH = Math.round(w * v1.height / v1.width);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: w / v1.width * dpr });
+      const c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      c.style.cssText = `width:${w}px;height:${fullH}px;margin-top:${-Math.round(y0 * fullH)}px`;
+      box.style.height = Math.round(fullH * (y1 - y0)) + 'px';
+      box.appendChild(c);
+      page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+    }
+  };
+
+  ov.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'close') close();
+    if (a === 'zin' && pdf) { zoom = Math.min(3, zoom * 1.25); draw(); }
+    if (a === 'zout' && pdf) { zoom = Math.max(0.4, zoom / 1.25); draw(); }
+    if (a === 'big' && pdf) {
+      /* gleiche Stelle behalten */
+      const ratio = main.scrollTop / Math.max(1, main.scrollHeight);
+      ov.classList.toggle('big');
+      $('#pbig', ov).textContent = ov.classList.contains('big') ? '◱ Normal' : '⤢ Grossformat';
+      draw().then(() => { main.scrollTop = ratio * main.scrollHeight; });
+    }
+    if (a === 'whole') { close(); pickRange(sec.docId, sec, null, { readonly: true }); }
+    if (a === 'edit') { close(); openBookmark(D.bookmarks.find(x => x.id === sec.id) || sec); }
+  });
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+
+  (async () => {
+    try {
+      const [lib, bytes] = await Promise.all([pdfLib(), pdfBytes(sec.docId)]);
+      loading = lib.getDocument({ data: bytes.slice() });
+      pdf = await loading.promise;
+      await draw();
+    } catch (e) {
+      main.innerHTML = `<p class="empty">PDF konnte nicht geladen werden.<br>${esc(e.message || e)}</p>`;
+    }
+  })();
+}
+
+/* =============================================================== Auszug-Viewer */
+const PDFJS = 'https:\/\/cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfLibP = null;
+const pdfCache = new Map();
+/* zuletzt angesehene Stelle pro Dokument (Seite + Anteil), damit neue Abschnitte dort weitergehen */
+const viewPos = {};
+
+function pdfLib() {
+  if (!pdfLibP) {
+    pdfLibP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = async () => {
+        const lib = window.pdfjsLib;
+        try {   /* Worker als Blob laden (funktioniert auch in der Apps-Script-Umgebung) */
+          const code = await fetch(PDFJS + 'pdf.worker.min.js').then(r => r.text());
+          lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        } catch (e) { lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; }
+        res(lib);
+      };
+      s.onerror = () => { pdfLibP = null; rej(new Error('PDF-Viewer konnte nicht geladen werden.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return pdfLibP;
+}
+
+async function pdfBytes(id) {
+  if (!pdfCache.has(id)) {
+    const b64 = await api('adminFileB64', id);
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    pdfCache.set(id, u);
+  }
+  return pdfCache.get(id);
+}
+
+/** Öffnet das PDF zum Durchscrollen; Start und Ende können irgendwo auf einer Seite liegen.
+ *  sel = {from, fromY, to, toY} oder null. Rückgabe gleiches Format oder null (abgebrochen). */
+function pickRange(docId, sel, ownBmId, opts) {
+  const d = docById(docId);
+  const ro = !!(opts && opts.readonly);
+  const secs = docSections(D.bookmarks.filter(x => x.docId === docId));
+  const others = secs.filter(x => x.id !== ownBmId);
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'ov vov';
+    ov.innerHTML = `<div class="dlg viewer">
+      <h3>${ro ? 'Dokument ansehen' : 'Auszug wählen'} – ${esc(d ? d.title : '')}</h3>
+      <div class="vbar">
+        <button class="sec" data-a="prev" title="Vorherige Seite">◀</button>
+        <span>Seite <input id="vpn" type="number" min="1" value="1"> / <span id="vnum">…</span></span>
+        <button class="sec" data-a="next" title="Nächste Seite">▶</button>
+        <button class="sec" data-a="zout" title="Verkleinern">−</button>
+        <button class="sec" data-a="zin" title="Vergrössern">+</button>
+        <span class="grow"></span>
+        <button data-a="start" id="vbs" class="${ro ? 'hidden' : ''}" title="Danach auf die Stelle im PDF klicken">⇤ Start setzen</button>
+        <button data-a="end" id="vbe" class="${ro ? 'hidden' : ''}" title="Danach auf die Stelle im PDF klicken">Ende setzen ⇥</button>
+        ${ro ? '<button data-a="newsec">+ Neuer Abschnitt</button>' : ''}
+      </div>
+      <div class="vinfo" id="vinfo"></div>
+      <div class="vbody">
+        <div class="vthumbs" id="vthumbs"></div>
+        <div class="vmain" id="vmain"><p class="empty">PDF wird geladen${d ? ' (' + d.sizeMb + ' MB)' : ''} …</p></div>
+      </div>
+      <div class="foot">
+        <span style="flex:1;color:var(--muted);font-size:13px;align-self:center">${ro
+          ? 'Klick auf die Beschriftung eines Abschnitts öffnet ihn zum Bearbeiten.'
+          : 'Tipp: Tasten <b>S</b> / <b>E</b> setzen Start/Ende auf den Anfang bzw. das Ende der aktuellen Seite.'}</span>
+        <button class="sec" data-a="cancel">${ro ? 'Schliessen' : 'Abbrechen'}</button>
+        <button data-a="ok" id="vok" class="${ro ? 'hidden' : ''}" disabled>Auszug übernehmen</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+
+    const q = (s) => ov.querySelector(s);
+    const main = q('#vmain');
+    let pdf = null, loading = null, n = 0, cur = 1, zoom = 1, obs = null, tobs = null, ratio = 1.414, mode = null;
+    let A = !ro && sel && sel.from ? { p: sel.from, y: sel.fromY || 0 } : null;
+    let B = !ro && sel && sel.to ? { p: sel.to, y: sel.toY == null ? 1 : sel.toY } : null;
+    const before = (x, y) => x.p < y.p || (x.p === y.p && x.y < y.y);
+    const pct = (y) => Math.round(y * 100);
+    const pos = (x, end) => (end ? x.y >= 1 : x.y <= 0) ? `Seite ${x.p}` : `Seite ${x.p} (bei ${pct(x.y)} %)`;
+
+    const finish = (val) => {
+      document.removeEventListener('keydown', onKey);
+      obs && obs.disconnect(); tobs && tobs.disconnect();
+      try { loading && loading.destroy(); } catch (e) {}
+      ov.remove();
+      resolve(val);
+    };
+
+    /* ---------- Anzeige der Markierungen */
+    const marks = () => {
+      q('#vbs').classList.toggle('active', mode === 'start');
+      q('#vbe').classList.toggle('active', mode === 'end');
+      main.classList.toggle('picking', !!mode);
+      const hint = mode ? `<b style="color:var(--warn)">Jetzt auf die Stelle im PDF klicken, wo der Abschnitt ${mode === 'start' ? 'beginnt' : 'endet'}.</b> (Esc = abbrechen)` : '';
+      const txt = ro ? `<b>${secs.length} Abschnitt${secs.length === 1 ? '' : 'e'}</b>`
+        : A && B ? `Auszug: <b>${pos(A)} bis ${pos(B, true)}</b>`
+        : A ? `Start: <b>${pos(A)}</b> – jetzt „Ende setzen“`
+        : 'Mit „Start setzen“ und „Ende setzen“ den Abschnitt markieren – auch mitten auf einer Seite.';
+      q('#vinfo').innerHTML = (hint || txt) + (others.length
+        ? ' <span style="color:var(--muted);margin-left:10px">' + (ro ? '' : 'Bestehende:') + '</span> ' +
+          others.map(o => `<button class="chip sc" style="border-color:${o.color};color:${o.color}" data-go="${o.from}" data-gy="${o.fromY || 0}">${esc(o.title)} · S. ${o.from}${o.to > o.from ? '–' + o.to : ''}</button>`).join(' ')
+        : '');
+      q('#vok').disabled = !(A && B);
+      main.querySelectorAll('.vpage').forEach(pg => {
+        const p = Number(pg.dataset.p);
+        const sh = pg.querySelector('.shade'), ms = pg.querySelector('.mk.s'), me = pg.querySelector('.mk.e');
+        if (A && B && p >= A.p && p <= B.p) {
+          const t = p === A.p ? A.y : 0, b = p === B.p ? B.y : 1;
+          sh.style.display = ''; sh.style.top = t * 100 + '%'; sh.style.height = Math.max(0, b - t) * 100 + '%';
+        } else sh.style.display = 'none';
+        ms.style.display = A && A.p === p ? '' : 'none'; if (A) ms.style.top = A.y * 100 + '%';
+        me.style.display = B && B.p === p ? '' : 'none'; if (B) me.style.top = B.y * 100 + '%';
+      });
+      ov.querySelectorAll('.thumb').forEach(t => {
+        const p = Number(t.dataset.p);
+        t.classList.toggle('in', !!(A && B && p >= A.p && p <= B.p));
+        t.classList.toggle('cur', p === cur);
+        const mk = t.querySelector('.tm');
+        const lab = A && B && p === A.p && p === B.p ? 'Start/Ende' : A && p === A.p ? 'Start' : B && p === B.p ? 'Ende' : '';
+        mk.textContent = lab; mk.style.display = lab ? '' : 'none';
+      });
+    };
+
+    /* ---------- Seiten untereinander (scrollbar) */
+    const pageEl = (p) => main.querySelector(`.vpage[data-p="${p}"]`);
+    let lastJump = 0;   /* Sprünge des Programms nicht als „angesehene Stelle“ merken */
+    const goTo = (p, y = 0) => {
+      lastJump = Date.now();
+      p = Math.min(Math.max(1, p), n);
+      const el = pageEl(p); if (!el) return;
+      main.scrollTop = el.offsetTop + y * el.offsetHeight - 16;
+    };
+    const layout = () => {
+      const keep = cur;
+      obs && obs.disconnect();
+      /* Standard: ganze Seite sichtbar (mind. 500 px breit), mit + / − zoomen */
+      const w = Math.round(Math.min(main.clientWidth - 40, Math.max(500, (main.clientHeight - 30) / ratio)) * zoom);
+      let html = '';
+      for (let p = 1; p <= n; p++) {
+        html += `<div class="vpage" data-p="${p}" style="width:${w}px;height:${Math.round(w * ratio)}px">
+          <div class="shade" style="display:none"></div>
+          <div class="mk s" style="display:none"><span>Start</span></div>
+          <div class="mk e" style="display:none"><span>Ende</span></div>
+          <div class="guide" style="display:none"></div>
+          ${secBoxes(others, p, true)}
+          <div class="pno">${p}</div></div>`;
+      }
+      main.innerHTML = html;
+      obs = new IntersectionObserver(es => es.forEach(async e => {
+        if (!e.isIntersecting || e.target.dataset.done) return;
+        e.target.dataset.done = '1';
+        const page = await pdf.getPage(Number(e.target.dataset.p));
+        const v1 = page.getViewport({ scale: 1 });
+        const cw = e.target.clientWidth;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const vp = page.getViewport({ scale: cw / v1.width * dpr });
+        const c = document.createElement('canvas');
+        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+        e.target.style.height = Math.round(cw * v1.height / v1.width) + 'px';
+        e.target.insertBefore(c, e.target.firstChild);
+        page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      }), { root: main, rootMargin: '800px 0px' });
+      main.querySelectorAll('.vpage').forEach(el => obs.observe(el));
+      marks();
+      goTo(keep);
+    };
+    const onScroll = () => {
+      const mid = main.scrollTop + main.clientHeight * 0.35;
+      let p = 1;
+      for (const el of main.querySelectorAll('.vpage')) { if (el.offsetTop <= mid) p = Number(el.dataset.p); else break; }
+      /* oberer Bildschirmrand als Position merken (nur wenn der Benutzer selbst scrollt) */
+      const top = main.scrollTop + 16;
+      if (Date.now() - lastJump > 900) for (const el of main.querySelectorAll('.vpage')) {
+        if (el.offsetTop + el.offsetHeight > top) {
+          viewPos[docId] = { p: Number(el.dataset.p), y: Math.max(0, Math.min(1, (top - el.offsetTop) / el.offsetHeight)) };
+          break;
+        }
+      }
+      if (p !== cur) {
+        cur = p; q('#vpn').value = cur;
+        ov.querySelectorAll('.thumb').forEach(t => t.classList.toggle('cur', Number(t.dataset.p) === cur));
+        const th = q(`.thumb[data-p="${cur}"]`); if (th) th.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    let raf = 0;
+    main.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(onScroll); });
+    /* Fahnen in Ruhe durchsichtig, bei Bewegung sichtbar */
+    let idleT = 0;
+    const wake = () => { main.classList.add('moving'); clearTimeout(idleT); idleT = setTimeout(() => main.classList.remove('moving'), 2500); };
+    ['scroll', 'mousemove', 'wheel', 'pointerdown', 'touchstart'].forEach(ev => main.addEventListener(ev, wake, { passive: true }));
+    wake();
+
+    /* ---------- Klick auf eine Stelle im PDF */
+    const yAt = (e, pg) => {
+      const r = pg.getBoundingClientRect();
+      let y = (e.clientY - r.top) / r.height;
+      if (y < 0.03) y = 0; if (y > 0.97) y = 1;
+      return Math.round(y * 1000) / 1000;
+    };
+    main.addEventListener('mousemove', (e) => {
+      main.querySelectorAll('.guide').forEach(g => g.style.display = 'none');
+      if (!mode) return;
+      const pg = e.target.closest('.vpage'); if (!pg) return;
+      const g = pg.querySelector('.guide');
+      g.style.display = ''; g.style.top = yAt(e, pg) * 100 + '%';
+      g.className = 'guide ' + (mode === 'start' ? 's' : 'e');
+    });
+    main.addEventListener('click', (e) => {
+      if (!mode) return;
+      const pg = e.target.closest('.vpage'); if (!pg) return;
+      const at = { p: Number(pg.dataset.p), y: yAt(e, pg) };
+      if (mode === 'start') {
+        A = at;
+        if (B && !before(A, B)) B = null;
+      } else {
+        B = at;
+        if (!A || !before(A, B)) A = { p: B.p, y: 0 };
+        if (!before(A, B)) { B = null; toast('Das Ende muss nach dem Start liegen.', true); }
+      }
+      mode = null;
+      main.querySelectorAll('.guide').forEach(g => g.style.display = 'none');
+      marks();
+    });
+
+    /* ---------- Miniaturen */
+    const thumbs = () => {
+      const box = q('#vthumbs');
+      let html = '';
+      for (let p = 1; p <= n; p++) html += `<div class="thumb" data-p="${p}"><canvas style="height:${Math.round(124 * ratio)}px"></canvas><span class="tm"></span><span class="tn">${p}</span></div>`;
+      box.innerHTML = html;
+      tobs = new IntersectionObserver(es => es.forEach(async e => {
+        if (!e.isIntersecting || e.target.dataset.done) return;
+        e.target.dataset.done = '1';
+        const pg = await pdf.getPage(Number(e.target.dataset.p));
+        const vv = pg.getViewport({ scale: 1 });
+        const vp = pg.getViewport({ scale: 248 / vv.width });
+        const c = e.target.querySelector('canvas');
+        c.width = vp.width; c.height = vp.height; c.style.height = 'auto';
+        pg.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      }), { root: box, rootMargin: '400px 0px' });
+      box.querySelectorAll('.thumb').forEach(t => tobs.observe(t));
+    };
+
+    const act = (x) => {
+      if (x === 'prev') goTo(cur - 1);
+      if (x === 'next') goTo(cur + 1);
+      if (x === 'zin') { zoom = Math.min(4, zoom * 1.25); layout(); }
+      if (x === 'zout') { zoom = Math.max(0.4, zoom / 1.25); layout(); }
+      if ((x === 'start' || x === 'end') && !ro) { mode = mode === x ? null : x; marks(); }
+      if (x === 'cancel') { finish(null); if (ro) refreshAll(); }
+      if (x === 'newsec') { finish(null); openBookmark({ docId, groups: d ? d.groups.slice() : ['alle'] }, { autoView: true, returnTo: 'viewer' }); }
+      if (x === 'ok' && A && B) finish({ from: A.p, fromY: A.y, to: B.p, toY: B.y });
+    };
+
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') { if (mode) { mode = null; marks(); } else act('cancel'); return; }
+      if (ro) return;
+      if (e.key === 's' || e.key === 'S') { A = { p: cur, y: 0 }; if (B && !before(A, B)) B = null; mode = null; marks(); }
+      if (e.key === 'e' || e.key === 'E') { B = { p: cur, y: 1 }; if (!A || !before(A, B)) A = { p: cur, y: 0 }; mode = null; marks(); }
+    };
+    document.addEventListener('keydown', onKey);
+
+    ov.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-a]'); if (btn) return act(btn.dataset.a);
+      const go = e.target.closest('[data-go]'); if (go) return goTo(Number(go.dataset.go), Number(go.dataset.gy || 0));
+      const lab = e.target.closest('[data-sec]');
+      if (lab && !mode) {
+        const bm = D.bookmarks.find(x => x.id === lab.dataset.sec);
+        if (ro && bm) { finish(null); openBookmark(bm, { returnTo: 'viewer' }); }
+        else if (bm) goTo(bm.from, bm.fromY || 0);
+        return;
+      }
+      const th = e.target.closest('.thumb'); if (th) return goTo(Number(th.dataset.p));
+    });
+    q('#vpn').addEventListener('change', (e) => goTo(Number(e.target.value)));
+
+    (async () => {
+      try {
+        const [lib, bytes] = await Promise.all([pdfLib(), pdfBytes(docId)]);
+        loading = lib.getDocument({ data: bytes.slice() });
+        pdf = await loading.promise;
+        n = pdf.numPages;
+        const p1 = (await pdf.getPage(1)).getViewport({ scale: 1 });
+        ratio = p1.height / p1.width;
+        q('#vnum').textContent = n;
+        q('#vpn').max = n;
+        if (A) A.p = Math.min(A.p, n);
+        if (B) B.p = Math.min(B.p, n);
+        /* Wo soll der Viewer starten? */
+        let start = null;
+        if (A) start = { p: A.p, y: Math.max(0, A.y - 0.05) };                                   /* bestehender Abschnitt */
+        else if (ro && sel && sel.from) start = { p: sel.from, y: Math.max(0, (sel.fromY || 0) - 0.05) };
+        else if (viewPos[docId]) start = viewPos[docId];                                          /* zuletzt angesehene Stelle */
+        else if (others.length) {                                                                 /* nach dem letzten Abschnitt */
+          const last = others.slice().sort((a, b) => (b.to + (b.toY == null ? 1 : b.toY)) - (a.to + (a.toY == null ? 1 : a.toY)))[0];
+          const ly = last.toY == null ? 1 : last.toY;
+          start = ly >= 0.97 && last.to < n ? { p: last.to + 1, y: 0 } : { p: last.to, y: Math.max(0, ly - 0.05) };
+        }
+        if (start) start.p = Math.min(Math.max(1, start.p), n);
+        cur = start ? start.p : 1;
+        thumbs();
+        layout();
+        q('#vpn').value = cur;
+        if (start) {
+          goTo(start.p, start.y);
+          ov.querySelectorAll('.thumb').forEach(t => t.classList.toggle('cur', Number(t.dataset.p) === cur));
+          const th0 = q(`.thumb[data-p="${cur}"]`); if (th0) th0.scrollIntoView({ block: 'center' });
+          if (!A && !ro && (viewPos[docId] || others.length)) toast(`Weiter bei Seite ${start.p}`);
+        }
+      } catch (e) {
+        main.innerHTML = `<p class="empty">PDF konnte nicht geladen werden.<br>${esc(e.message || e)}</p>`;
+      }
+    })();
+  });
+}
+
+/* =============================================================== Benutzer */
+function userSync(u) {
+  if (!u.active) return '<span class="b grey">gesperrt</span>';
+  if (!u.lastContact) return '<span class="b grey">noch nie angemeldet</span>';
+  const ok = D.status.published && u.syncedVersion === D.status.published;
+  return ok ? '<span class="b ok">aktuell</span>' : '<span class="b warn">veraltet</span>';
+}
+
+function viewUsers(el) {
+  el.innerHTML = `
+    <h2>Benutzer</h2>
+    <p style="color:var(--muted);margin-top:-6px">Auf dem Tablet meldet man sich beim ersten Start mit dem <b>Benutzernamen</b> an (optional mit PIN).
+      Über die <b>Gruppen</b> des Benutzers wird bestimmt, welche Dokumente auf sein Tablet kommen.</p>
+    <div class="bar">
+      <input id="uq" type="search" placeholder="Suchen (Benutzername, Name, Gerät …)" value="${esc(ui.uq || '')}" style="min-width:280px">
+      <span class="grow"></span>
+      <button id="unew">+ Benutzer hinzufügen</button>
+    </div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>Benutzername</th><th>Name</th><th>Gruppen</th><th>PIN</th><th>Sync</th><th>Letzter Kontakt</th><th>Gerät · App</th><th></th></tr></thead>
+      <tbody id="urows"></tbody>
+    </table></div>`;
+  const draw = () => {
+    const q = (ui.uq || '').toLowerCase();
+    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => a.username.localeCompare(b.username, 'de', { numeric: true }));
+    $('#urows').innerHTML = list.length ? list.map(u => `
+      <tr data-u="${esc(u.username)}" style="${u.active ? '' : 'opacity:.55'}">
+        <td><code>${esc(u.username)}</code></td>
+        <td><b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
+        <td><span class="chip">${esc(gLabel(u.groups))}</span></td>
+        <td>${u.pin ? '🔒 ja' : '<span style="color:var(--muted)">–</span>'}</td>
+        <td>${userSync(u)}</td>
+        <td class="nowrap" style="${u.active && u.lastContact && daysSince(u.lastContact) > 7 ? 'color:var(--warn)' : ''}" title="${esc(fmt(u.lastContact))}">${ago(u.lastContact)}</td>
+        <td>${esc(u.device || '')}${u.appVersion ? `<div class="sub" style="${D.status.app && cmpVer(u.appVersion, D.status.app.version) < 0 ? 'color:var(--warn);font-weight:600' : ''}">App ${esc(u.appVersion)}${D.status.app && cmpVer(u.appVersion, D.status.app.version) < 0 ? ' – Update offen' : ''}</div>` : ''}</td>
+        <td class="nowrap">
+          <button class="ico" data-a="edit" title="Bearbeiten">✏️</button>
+          <button class="ico" data-a="del" title="Löschen">🗑</button></td>
+      </tr>`).join('') : `<tr><td colspan="8" class="empty">${D.users.length ? 'Keine Treffer.' : 'Noch keine Benutzer. Mit „+ Benutzer hinzufügen“ anlegen.'}</td></tr>`;
+  };
+  draw();
+  $('#uq').oninput = (e) => { ui.uq = e.target.value; draw(); };
+  $('#unew').onclick = () => openUser({});
+  $('#urows').onclick = async (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const u = D.users.find(x => x.username === b.closest('tr').dataset.u);
+    if (b.dataset.a === 'edit') openUser(u);
+    if (b.dataset.a === 'del') {
+      if (!(await confirmBox('Benutzer löschen', `Benutzer „${esc(u.username)}“ löschen?<br><br>Das Tablet bekommt danach keine Dokumente mehr. Tipp: Zum vorübergehenden Sperren besser „Aktiv“ ausschalten.`, 'Löschen', 'danger'))) return;
+      D = await api('adminDeleteUser', u.username); render(); savedAnim('Gelöscht', u.username);
+    }
+  };
+}
+
+function openUser(u) {
+  const isNew = !u.username;
+  u = Object.assign({ username: '', name: '', groups: ['alle'], active: true, pin: '', note: '' }, u);
+  let groups = u.groups.slice();
+  const m = modal(isNew ? 'Benutzer hinzufügen' : 'Benutzer bearbeiten', `
+    <label>Benutzername oder E-Mail-Adresse (für die Anmeldung auf dem Tablet)<input id="un" value="${esc(u.username)}" placeholder="z. B. hans.muster oder hans@firma.ch" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label>Name<input id="unm" value="${esc(u.name)}" placeholder="z. B. Hans Muster"></label>
+    <label>Gruppen (welche Dokumente der Benutzer bekommt)<br><button type="button" class="chip" id="ug" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
+    <label>PIN (optional, 4–8 Ziffern)<input id="upin" value="${esc(u.pin)}" inputmode="numeric" placeholder="leer = ohne PIN" autocomplete="off"></label>
+    <label>Notiz<textarea id="uno">${esc(u.note)}</textarea></label>
+    <label class="chk"><input type="checkbox" id="ua" ${u.active ? 'checked' : ''}> Aktiv (ausschalten = gesperrt, bekommt nichts mehr)</label>
+    ${!isNew ? '<p style="color:var(--muted);font-size:13px;margin:0">Wird der Benutzername geändert, muss er auf dem Tablet neu eingegeben werden.</p>' : ''}`, [
+    { label: 'Abbrechen', cls: 'sec' },
+    { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
+        const obj = { oldUsername: isNew ? '' : u.username, username: $('#un', m.el).value.trim(), name: $('#unm', m.el).value,
+          groups, pin: $('#upin', m.el).value.trim(), note: $('#uno', m.el).value, active: $('#ua', m.el).checked };
+        D = await api('adminSaveUser', obj);
+        close(); render();
+        flash(`#urows tr[data-u="${CSS.escape(obj.username)}"]`);
+        savedAnim('Gespeichert', obj.username);
+      } },
+  ]);
+  $('#ug', m.el).onclick = async () => { groups = await pickGroups(groups); $('#ug', m.el).textContent = gLabel(groups); };
+}
+
+/* =============================================================== Gruppen */
+function viewGrps(el) {
+  const has = (x, g) => x.groups.some(y => y.toLowerCase() === g.toLowerCase());
+  const count = (g) => ({
+    docs: D.docs.filter(x => has(x, g)).length,
+    bms: D.bookmarks.filter(x => has(x, g)).length,
+    usrs: D.users.filter(x => has(x, g)).length,
+  });
+  el.innerHTML = `
+    <h2>Gruppen</h2>
+    <p style="color:var(--muted);margin-top:-6px">Mit Gruppen steuerst du, welcher Benutzer welche Dokumente und Lesezeichen bekommt.
+      Ein Benutzer sieht alles mit „alle“ plus alles aus seinen eigenen Gruppen. Ein Benutzer in der Gruppe „alle“ sieht alles.</p>
+    <div class="bar"><span class="grow"></span><button id="gnew">+ Neue Gruppe</button></div>
+    <div class="tblwrap"><table>
+      <thead><tr><th>Gruppe</th><th>Beschreibung</th><th>Dokumente</th><th>Lesezeichen</th><th>Benutzer</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><b>alle</b></td><td style="color:var(--muted)">fest – für jeden Benutzer</td>
+          <td>${count('alle').docs}</td><td>${count('alle').bms}</td><td>${count('alle').usrs}</td><td></td></tr>
+        ${D.groups.map(g => { const c = count(g.name); return `
+        <tr data-g="${esc(g.name)}"><td><b>${esc(g.name)}</b></td><td>${esc(g.desc)}</td>
+          <td>${c.docs}</td><td>${c.bms}</td><td>${c.usrs}</td>
+          <td class="nowrap"><button class="ico" data-a="edit" title="Bearbeiten / umbenennen">✏️</button>
+            <button class="ico" data-a="del" title="Löschen" ${c.docs + c.bms + c.usrs ? 'disabled' : ''}>🗑</button></td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  $('#gnew').onclick = () => openGroup({});
+  el.querySelector('tbody').onclick = async (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const g = D.groups.find(x => x.name === b.closest('tr').dataset.g);
+    if (b.dataset.a === 'edit') openGroup(g);
+    if (b.dataset.a === 'del') {
+      if (!(await confirmBox('Gruppe löschen', `Gruppe „${esc(g.name)}“ löschen?`, 'Löschen', 'danger'))) return;
+      D = await api('adminDeleteGroup', g.name); toast('Gelöscht'); render();
+    }
+  };
+}
+
+function openGroup(g) {
+  g = Object.assign({ name: '', desc: '' }, g);
+  const m = modal(g.name ? 'Gruppe bearbeiten' : 'Neue Gruppe', `
+    <label>Name (ohne Komma)<input id="gn" value="${esc(g.name)}" placeholder="z. B. werkstatt"></label>
+    <label>Beschreibung<input id="gd" value="${esc(g.desc)}" placeholder="z. B. Mitarbeitende in der Werkstatt"></label>
+    ${g.name ? '<p style="color:var(--muted);font-size:13px">Beim Umbenennen wird die Gruppe bei allen Dokumenten, Lesezeichen und Benutzern mit umbenannt.</p>' : ''}`, [
+    { label: 'Abbrechen', cls: 'sec' },
+    { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
+        const neu = $('#gn', m.el).value.trim();
+        D = await api('adminSaveGroup', { oldName: g.name, name: neu, desc: $('#gd', m.el).value });
+        close(); await refreshAll();
+        savedAnim('Gespeichert', g.name && g.name !== neu ? `„${g.name}“ → „${neu}“` : neu);
+        flash(`tr[data-g="${CSS.escape(neu)}"]`);
+      } },
+  ]);
+}
+
+/* =============================================================== Start */
+window.addEventListener('dragover', (e) => { if ([...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if ([...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files')) e.preventDefault(); });
+$('#loginBtn').onclick = login;
+$('#pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+window.addEventListener('beforeunload', (e) => { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
+
+if (T) {
+  const timer = setTimeout(() => showLogin('Der Server antwortet nicht. Bitte neu anmelden.'), 20000);
+  load().then(() => clearTimeout(timer)).catch(() => { clearTimeout(timer); showLogin(); });
+} else showLogin();
 </script>
 </body>
 </html>
