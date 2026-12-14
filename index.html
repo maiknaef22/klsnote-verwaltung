@@ -125,6 +125,10 @@
   .shp polygon { fill:color-mix(in srgb, var(--c) 9%, transparent); stroke:var(--c); stroke-width:3; vector-effect:non-scaling-stroke; }
   .shp.tmp { border-style:dashed; } .shp.tmp polygon { stroke-dasharray:6 4; } .shp circle { fill:var(--c); }
   .shp.mp .mpl { position:absolute; left:4px; top:4px; background:#1d5a9a; color:#fff; font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
+  .udocbar { margin:12px auto 0; max-width:1200px; background:#fff4d6; border:1px solid #f0c75e; border-radius:10px; padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .udocbar button { margin-left:auto; }
+  .udrow { display:flex; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .udrow .udt { flex:1; min-width:220px; }
   .mpart { position:absolute; left:0; right:0; background:rgba(29,90,154,.13); border-left:5px solid #1d5a9a; pointer-events:none; z-index:2; }
   .mpart span { position:absolute; left:8px; top:4px; background:#1d5a9a; color:#fff; font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
   .vrotb { position:absolute; top:6px; right:6px; z-index:3; display:flex; gap:4px; opacity:0; transition:opacity .2s; }
@@ -244,6 +248,7 @@
     <nav id="nav"></nav>
     <div id="pub"></div>
   </header>
+  <div id="udocBar"></div>
   <main id="view"></main>
 </div>
 
@@ -429,8 +434,93 @@ function render() {
     view = v; render();
   };
   renderPub();
+  renderUdocBar();
   const el = $('#view');
   ({ home: viewHome, docs: viewDocs, bms: viewBms, users: viewUsers, grps: viewGrps })[view](el);
+}
+
+/* =============================================================== Anträge: Benutzer-Dokumente für alle */
+function renderUdocBar() {
+  const n = (D.udocRequests || []).length;
+  $('#udocBar').innerHTML = n ? `<div class="udocbar">📨 <b>${n} ${n === 1 ? 'Antrag' : 'Anträge'}:</b> Benutzer möchten ${n === 1 ? 'ein Dokument' : 'Dokumente'} für alle freigeben.
+    <button id="udocOpen">Ansehen und entscheiden</button></div>` : '';
+  if (n) $('#udocOpen').onclick = openUdocRequests;
+}
+function openUdocRequests() {
+  const list = D.udocRequests || [];
+  if (!list.length) return toast('Keine offenen Anträge.');
+  const m = modal('📨 Anträge: Dokumente für alle freigeben', `
+    <p style="color:var(--muted);margin-top:0">Diese Dokumente haben Benutzer in der App hochgeladen und möchten sie für alle freigeben.
+      <b>Für alle übernehmen</b> legt das PDF in der gewählten Kategorie ab (wie ein normales Dokument). <b>Privat lassen</b> lehnt den Antrag ab – das Dokument bleibt nur beim Benutzer.</p>
+    <div class="udlist">${list.map(u => `<div class="udrow" data-id="${esc(u.id)}">
+      <div class="udt"><b>${esc(u.title)}</b><div class="sub">${esc(u.userName)} (${esc(u.user)}) · ${esc(u.file)} · ${u.sizeMb >= 0.01 ? u.sizeMb + " MB" : "< 0.01 MB"} · beantragt ${esc(fmt(u.requested))}</div></div>
+      <button class="ico" data-a="view" title="Ansehen">👁</button>
+      <button data-a="ok">✓ Für alle übernehmen</button>
+      <button class="sec" data-a="no">✕ Privat lassen</button></div>`).join('')}</div>`, [{ label: 'Schliessen', cls: 'sec' }]);
+  m.el.querySelector('.udlist').onclick = (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const u = list.find(x => x.id === b.closest('.udrow').dataset.id);
+    if (b.dataset.a === 'view') udocPreview(u);
+    if (b.dataset.a === 'ok') { m.close(); udocAccept(u); }
+    if (b.dataset.a === 'no') { m.close(); udocReject(u); }
+  };
+}
+function udocAccept(u) {
+  let groups = ['alle'];
+  const m = modal('✓ Dokument für alle übernehmen', `
+    <p style="margin-top:0;color:var(--muted)">Hochgeladen von <b>${esc(u.userName)}</b> · ${esc(u.file)}</p>
+    <label>Titel<input id="uat" value="${esc(u.title)}"></label>
+    <label>Ablageort (Kategorie)<select id="uac"><option value="">– ohne Kategorie (Hauptordner) –</option>${catOptions('')}</select></label>
+    <label>Sichtbar für Gruppen<br><button type="button" class="chip" id="uag" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
+    <p style="color:var(--muted);font-size:13px">Das PDF wird in Drive in den Ordner der Kategorie verschoben und erscheint unter „Dokumente“. Erst nach <b>Veröffentlichen</b> kommt es auf die Tablets.</p>`, [
+    { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); openUdocRequests(); } },
+    { label: 'Übernehmen', busy: 'Übernimmt …', onClick: async (close) => {
+        D = await api('adminUdocAccept', u.id, { title: $('#uat', m.el).value, catId: $('#uac', m.el).value, groups });
+        close(); render(); savedAnim('Übernommen', u.title);
+        toast('Übernommen – nicht vergessen: Veröffentlichen');
+      } },
+  ]);
+  $('#uag', m.el).onclick = async () => { groups = await pickGroups(groups); $('#uag', m.el).textContent = gLabel(groups); };
+}
+function udocReject(u) {
+  const m = modal('✕ Privat lassen', `<p style="margin-top:0">„${esc(u.title)}“ von <b>${esc(u.userName)}</b> bleibt privat beim Benutzer.</p>
+    <label>Begründung für den Benutzer (optional)<textarea id="uan" rows="3" style="width:100%"></textarea></label>`, [
+    { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); openUdocRequests(); } },
+    { label: 'Privat lassen', busy: 'Speichert …', onClick: async (close) => {
+        D = await api('adminUdocReject', u.id, $('#uan', m.el).value);
+        close(); render(); toast('Antrag abgelehnt – das Dokument bleibt privat');
+      } },
+  ]);
+}
+/** Benutzer-Dokument ansehen (alle Seiten) */
+async function udocPreview(u) {
+  const ov = document.createElement('div');
+  ov.className = 'ov vov';
+  ov.innerHTML = `<div class="dlg viewer" style="width:min(900px,100%)"><h3>👁 ${esc(u.title)} <span style="color:var(--muted);font-weight:400">· ${esc(u.userName)}</span></h3>
+    <div class="vbody"><div class="vmain" id="upm"><p class="empty">Wird geladen …</p></div></div>
+    <div class="foot"><button data-a="close">Schliessen</button></div></div>`;
+  document.body.appendChild(ov);
+  let pdf = null;
+  const close = () => { try { pdf && pdf.destroy(); } catch (e) {} ov.remove(); };
+  ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-a=close]')) close(); });
+  try {
+    const [lib, b64] = await Promise.all([pdfLib(), api('adminUdocB64', u.id)]);
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    pdf = await lib.getDocument({ data: bytes }).promise;
+    const main = ov.querySelector('#upm'); main.innerHTML = '';
+    const w = Math.min(main.clientWidth - 40, 800);
+    for (let p = 1; p <= pdf.numPages && ov.isConnected; p++) {
+      const page = await pdf.getPage(p);
+      const v1 = page.getViewport({ scale: 1 }), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: w / v1.width * dpr });
+      const c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      c.style.cssText = `width:${w}px;display:block;margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.25);background:#fff`;
+      main.appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) { ov.querySelector('#upm').innerHTML = `<p class="empty">PDF konnte nicht geladen werden.<br>${esc(e.message || e)}</p>`; }
 }
 
 function renderPub() {
