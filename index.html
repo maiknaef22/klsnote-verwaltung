@@ -222,6 +222,19 @@
 
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#253225; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90vw; z-index:100; }
   #toast.on { opacity:1; } #toast.bad { background:var(--err); }
+  /* Ladebildschirm */
+.klsload { position: fixed; inset: 0; z-index: 2000; background: rgba(20,28,20,.45); display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
+.klsload.hidden { display: none; }
+.klsbox { background: #fff; border-radius: 16px; padding: 22px 24px 18px; width: min(420px, 100%); box-shadow: 0 16px 50px rgba(0,0,0,.35); text-align: center; font-family: inherit; color: #1f2a1f; }
+.klsspin { width: 34px; height: 34px; margin: 0 auto 12px; border: 3px solid #dfe6dc; border-top-color: #2f6b3a; border-radius: 50%; animation: klsrot .8s linear infinite; }
+@keyframes klsrot { to { transform: rotate(360deg); } }
+.klst { display: block; font-size: 17px; }
+.klss { color: #6b756b; font-size: 13.5px; margin-top: 4px; min-height: 1.2em; word-break: break-all; }
+.klsbar { height: 10px; background: #e6ebe3; border-radius: 6px; overflow: hidden; margin: 14px 0 6px; position: relative; }
+.klsbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f6b3a, #4c9a5a); border-radius: 6px; transition: width .25s; }
+.klsbar.ind i { width: 35% !important; position: absolute; left: 0; animation: klsind 1.2s ease-in-out infinite; transition: none; }
+@keyframes klsind { 0% { left: -35%; } 100% { left: 100%; } }
+.klsp { color: #6b756b; font-size: 13px; min-height: 1.2em; }
 </style>
 </head>
 <body>
@@ -346,8 +359,80 @@ function gs(fn, ...args) {
   }, () => { throw new Error('Keine Verbindung zum Server.'); });
 }
 
+/* ---- Ladebildschirm mit Ladebalken (Hochladen, Speichern, Rechnen) */
+const Loader = (() => {
+  let el = null, count = 0, delay = 0, raf = 0, job = null, batch = null, shown = false;
+  const ensure = () => {
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'klsload hidden';
+    el.innerHTML = '<div class="klsbox"><div class="klsspin"></div><b class="klst"></b><div class="klss"></div><div class="klsbar"><i></i></div><div class="klsp"></div></div>';
+    document.body.appendChild(el);
+    return el;
+  };
+  const paint = () => {
+    const e = ensure();
+    if (!job) return;
+    e.querySelector('.klst').textContent = job.title;
+    e.querySelector('.klss').textContent = batch ? batch.name : (job.sub || '');
+    let pct = null;
+    if (job.est) pct = job.done ? 1 : 0.95 * (1 - Math.exp(-(Date.now() - job.t0) / job.est));
+    if (job.pct != null) pct = job.pct;
+    if (batch && pct != null) pct = (batch.i + pct) / batch.n;
+    if (batch && pct == null) pct = batch.i / batch.n;
+    const bar = e.querySelector('.klsbar');
+    bar.classList.toggle('ind', pct == null);
+    bar.querySelector('i').style.width = pct == null ? '' : Math.round(pct * 100) + '%';
+    e.querySelector('.klsp').textContent = (batch ? 'Datei ' + (batch.i + 1) + ' von ' + batch.n + (pct != null ? ' · ' : '') : '') + (pct != null ? Math.round(pct * 100) + ' %' : '');
+  };
+  const loop = () => { paint(); raf = job && (job.est || batch) ? requestAnimationFrame(loop) : 0; };
+  const open = () => { ensure().classList.remove('hidden'); shown = true; if (!raf) loop(); };
+  return {
+    /* start(Titel, {sub, bytes, now}) – bei grossen Daten läuft der Balken nach geschätzter Dauer */
+    start(title, o) {
+      o = o || {};
+      count++;
+      if (job && job.lock && !o.lock) return { nested: true };
+      const bytes = o.bytes || 0;
+      job = { title, sub: o.sub || '', t0: Date.now(), est: bytes > 150000 ? 1500 + bytes / 350 : 0, pct: o.pct == null ? null : o.pct, lock: !!o.lock };
+      clearTimeout(delay);
+      if (o.now || bytes > 150000 || batch) open(); else delay = setTimeout(() => { if (count > 0) open(); }, 250);
+      paint();
+      return job;
+    },
+    set(p) { if (job) { Object.assign(job, p); paint(); } },
+    end(tk) {
+      count = Math.max(0, count - 1);
+      if (tk && tk.nested) return;
+      if (job) job.done = true;
+      paint();
+      if (count === 0 && !batch) this.hide();
+    },
+    size(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; },
+    batch(i, n, name) { batch = n ? { i, n, name: name || '' } : null; if (batch) open(); paint(); },
+    hide() {
+      clearTimeout(delay); cancelAnimationFrame(raf); raf = 0;
+      count = 0; job = null; batch = null;
+      if (el && shown) { el.classList.add('hidden'); shown = false; }
+    },
+  };
+})();
+
+/* Welche Server-Aufrufe den Ladebildschirm zeigen (Speichern, Hochladen, Rechnen) */
+const BUSY_LBL = {
+  adminSaveDocs: 'Dokumente werden gespeichert …', adminPublish: 'Wird veröffentlicht …', adminScan: 'Google Drive wird eingelesen …',
+  adminSaveBookmark: 'Abschnitt wird gespeichert …', adminDeleteBookmark: 'Abschnitt wird gelöscht …',
+  adminSaveUser: 'Benutzer wird gespeichert …', adminDeleteUser: 'Benutzer wird gelöscht …',
+  adminSaveGroup: 'Gruppe wird gespeichert …', adminDeleteGroup: 'Gruppe wird gelöscht …',
+  adminSaveCategory: 'Kategorie wird gespeichert …', adminMoveCategory: 'Kategorie wird verschoben …', adminReparentCategory: 'Kategorie wird verschoben …',
+  adminDeleteCategory: 'Kategorie wird gelöscht …', adminReplacePdf: 'PDF wird in Google Drive gespeichert …',
+  adminUdocAccept: 'Dokument wird übernommen …', adminUdocReject: 'Wird gespeichert …', adminTrashDoc: 'Dokument wird entfernt …',
+  adminCreateFolder: 'Ordner wird angelegt …', adminUploadApk: 'App wird hochgeladen …', adminClearApk: 'Wird gespeichert …',
+  adminDeployToken: 'Schlüssel wird erzeugt …', adminUpload: 'PDF wird hochgeladen …', adminUploadCat: 'PDF wird hochgeladen …'
+};
 async function api(fn, ...args) {
   setBusy(1);
+  const tk = BUSY_LBL[fn] ? Loader.start(BUSY_LBL[fn], { bytes: args.reduce((n, a) => n + (typeof a === 'string' ? a.length : 0), 0) }) : null;
   try {
     return await gs(fn, T, ...args);
   } catch (err) {
@@ -355,7 +440,7 @@ async function api(fn, ...args) {
     if (m.includes('SESSION_ABGELAUFEN')) logout('Sitzung abgelaufen – bitte neu anmelden.');
     else toast(m.replace(/^Error:\s*/, ''), true);
     throw err;
-  } finally { setBusy(-1); }
+  } finally { setBusy(-1); tk && Loader.end(tk); }
 }
 
 const fmt = (iso) => iso ? new Date(iso).toLocaleString('de-CH', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
@@ -995,10 +1080,13 @@ async function dropFiles(fileList, catId) {
   const ul = panel.querySelector('.upl');
   all.filter(f => !files.includes(f)).forEach(f => ul.insertAdjacentHTML('beforeend', `<div class="bad">✗ ${esc(f.name)} – kein PDF</div>`));
   const ids = [];
-  for (const f of files) {
+  const ltk = Loader.start('PDF wird hochgeladen …', { lock: true, now: true });
+  for (const [fi, f] of files.entries()) {
     const line = document.createElement('div');
     line.innerHTML = `<span class="spin dark sm"></span>${esc(f.name)}`;
     ul.appendChild(line); ul.scrollTop = ul.scrollHeight;
+    Loader.batch(fi, files.length, f.name + ' · ' + Loader.size(f.size) + ' → ' + target);
+    Loader.set({ t0: Date.now(), est: 1500 + (f.size * 1.37) / 350, done: false });
     if (f.size > max * 1048576) { line.className = 'bad'; line.textContent = `✗ ${f.name} – grösser als ${max} MB`; continue; }
     try {
       const r = await gs('adminUploadCat', T, catId || '', f.name, await fileToB64(f));
@@ -1009,6 +1097,8 @@ async function dropFiles(fileList, catId) {
     }
   }
   panel.querySelector('.uph').innerHTML = `<b>${ids.length} von ${files.length} hochgeladen</b><span class="upx">Liste wird aktualisiert …</span>`;
+  Loader.batch(0, 0); Loader.set({ title: 'Liste wird aktualisiert …', sub: ids.length + ' von ' + files.length + ' hochgeladen', est: 0, pct: null, done: false });
+  try {
   if (ids.length) {
     try {
       const r = await api('adminScan'); D = r.data;
@@ -1023,6 +1113,7 @@ async function dropFiles(fileList, catId) {
       flash(ids.map(id => `#rows tr[data-id="${CSS.escape(id)}"]`).join(','));
     } catch (e) { /* Meldung kam schon */ }
   }
+  } finally { Loader.end(ltk); }
   setTimeout(() => panel.classList.add('gone'), ids.length === files.length ? 2500 : 8000);
   setTimeout(() => panel.remove(), ids.length === files.length ? 3000 : 8500);
 }
@@ -1143,9 +1234,13 @@ async function openUpload() {
         let ok = 0;
         const upIds = [];
         const ucat = $('#ucat').value;
-        for (const f of files) {
+        const ltk = Loader.start('PDF wird hochgeladen …', { lock: true, now: true });
+        try {
+        for (const [fi, f] of files.entries()) {
           const line = document.createElement('div');
           line.textContent = '⏳ ' + f.name; prog.appendChild(line);
+          Loader.batch(fi, files.length, f.name + ' · ' + Loader.size(f.size));
+          Loader.set({ t0: Date.now(), est: 1500 + (f.size * 1.37) / 350, done: false });
           if (f.size > max * 1048576) { line.textContent = `✗ ${f.name} – grösser als ${max} MB`; continue; }
           try {
             const b64 = await fileToB64(f);
@@ -1154,6 +1249,7 @@ async function openUpload() {
             line.textContent = '✓ ' + f.name; ok++;
           } catch (e) { line.textContent = '✗ ' + f.name + ' – Fehler'; }
         }
+        } finally { Loader.batch(0, 0); Loader.end(ltk); }
         if (ok) {
           const r = await api('adminScan'); D = r.data;
           if (ucat) {                                    /* gewählte Kategorie zuweisen */
