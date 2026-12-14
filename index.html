@@ -1342,8 +1342,8 @@ function viewBms(el) {
       return !q || (b.title + ' ' + b.category + ' ' + docT(b) + ' ' + b.groups.join(' ')).toLowerCase().includes(q);
     }).sort((a, b) => key(a).localeCompare(key(b), 'de') ||
       (mode === 'cat' ? 0 : a.category.localeCompare(b.category, 'de')) ||
-      (mode === 'doc' ? (a.from - b.from) || ((a.fromY || 0) - (b.fromY || 0)) : 0) ||
-      sortKey(a.sort) - sortKey(b.sort) || a.title.localeCompare(b.title, 'de'));
+      sortKey(a.sort) - sortKey(b.sort) ||
+      (a.from - b.from) || ((a.fromY || 0) - (b.fromY || 0)) || a.title.localeCompare(b.title, 'de'));
     let last = null;
     $('#brows').innerHTML = list.length ? list.map(b => {
       const d = docById(b.docId);
@@ -1618,9 +1618,10 @@ function shapeHtml(sh, cls, color, extra) {
     (cls.includes('tmp') ? sh.pts.map(q => `<circle cx="${q[0] * 100}" cy="${q[1] * 100}" r="0.8"/>`).join('') : '') + `</svg>${extra || ''}</div>`;
 }
 const pgTxt = (b) => (isMulti(b) ? b.parts.length + ' Stellen · S. ' : shapeIco(b) + 'S. ') + bmParts(b).map(p => (isMulti(b) ? shapeIco(p) : '') + pgRange(p)).join(', ');
-/** Abschnitte eines Dokuments mit Farbe: einfache nach Seite, Multiabschnitte am Schluss */
+/** Abschnitte eines Dokuments mit Farbe: zuerst nach Sortierung, ohne Zahl nach Seite; Multiabschnitte am Schluss */
 function docSecList(list) {
-  return list.slice().sort((a, b) => (isMulti(a) ? 1 : 0) - (isMulti(b) ? 1 : 0) ||
+  const sk = v => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? 1e9 : Number(v));
+  return list.slice().sort((a, b) => (isMulti(a) ? 1 : 0) - (isMulti(b) ? 1 : 0) || sk(a.sort) - sk(b.sort) ||
       a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'))
     .map((b, i) => Object.assign({}, b, { color: SEC_COLORS[i % SEC_COLORS.length] }));
 }
