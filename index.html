@@ -752,7 +752,7 @@ function viewDocs(el) {
       tr.classList.toggle('notnow', !validIn(d, THIS_YEAR));
       markDirty(d.id, tr);
     }
-    if (b.dataset.a === 'bm') openBookmark({ docId: d.id, groups: d.groups.slice() }, { autoView: true });
+    if (b.dataset.a === 'bm') pickRange(d.id, null, null, { readonly: true, startMode: true });   /* neuer Abschnitt: Viewer mit Popup */
     if (b.dataset.a === 'view') pickRange(d.id, null, null, { readonly: true });
     if (b.dataset.a === 'exp') { ui.open.has(d.id) ? ui.open.delete(d.id) : ui.open.add(d.id); draw(); }
     if (b.dataset.a === 'secedit') openBookmark(D.bookmarks.find(x => x.id === b.dataset.bm));
@@ -2033,8 +2033,9 @@ function pickRange(docId, sel, ownBmId, opts) {
           goTo(start.p, start.y);
           ov.querySelectorAll('.thumb').forEach(t => t.classList.toggle('cur', Number(t.dataset.p) === cur));
           const th0 = q(`.thumb[data-p="${cur}"]`); if (th0) th0.scrollIntoView({ block: 'center' });
-          if (!A && !ro && (viewPos[docId] || others.length)) toast(`Weiter bei Seite ${start.p}`);
+          if (!A && (!ro || (opts && opts.startMode)) && (viewPos[docId] || others.length)) toast(`Weiter bei Seite ${start.p}`);
         }
+        if (opts && opts.startMode) { mode = 'start'; marks(); }      /* gleich mit dem Start des neuen Abschnitts beginnen */
       } catch (e) {
         main.innerHTML = `<p class="empty">PDF konnte nicht geladen werden.<br>${esc(e.message || e)}</p>`;
       }
