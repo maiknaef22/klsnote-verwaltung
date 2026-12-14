@@ -470,7 +470,7 @@ function udocAccept(u) {
   const m = modal('✓ Dokument für alle übernehmen', `
     <p style="margin-top:0;color:var(--muted)">Hochgeladen von <b>${esc(u.userName)}</b> · ${esc(u.file)}</p>
     <label>Titel<input id="uat" value="${esc(u.title)}"></label>
-    <label>Ablageort (Kategorie)<select id="uac"><option value="">– ohne Kategorie (Hauptordner) –</option>${catOptions('')}</select></label>
+    <label>Ablageort (Kategorie)<select id="uac"><option value="">– ohne Kategorie (Hauptordner) –</option>${catOptions(u.catId || '')}</select></label>
     <label>Sichtbar für Gruppen<br><button type="button" class="chip" id="uag" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
     <p style="color:var(--muted);font-size:13px">Das PDF wird in Drive in den Ordner der Kategorie verschoben und erscheint unter „Dokumente“. Erst nach <b>Veröffentlichen</b> kommt es auf die Tablets.</p>`, [
     { label: 'Abbrechen', cls: 'sec', onClick: (c) => { c(); openUdocRequests(); } },
