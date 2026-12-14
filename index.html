@@ -114,6 +114,14 @@
   .vpage .guide { position:absolute; left:0; right:0; height:0; border-top:2px dashed var(--accent); pointer-events:none; }
   .vpage .guide.e { border-top-color:#b3261e; }
   .vbar button.active { box-shadow:0 0 0 3px #f2c14e; }
+  .mpart { position:absolute; left:0; right:0; background:rgba(29,90,154,.13); border-left:5px solid #1d5a9a; pointer-events:none; z-index:2; }
+  .mpart span { position:absolute; left:8px; top:4px; background:#1d5a9a; color:#fff; font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
+  .vrotb { position:absolute; top:6px; right:6px; z-index:3; display:flex; gap:4px; opacity:0; transition:opacity .2s; }
+  .vpage:hover .vrotb { opacity:1; }
+  .vrotb button { padding:3px 9px; font-size:16px; line-height:1.2; box-shadow:0 1px 4px rgba(0,0,0,.2); }
+  .vrotm { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:3; background:var(--warnbg); color:var(--warn); border:1px solid var(--warn); border-radius:6px; padding:3px 10px; font-size:13px; font-weight:600; white-space:nowrap; }
+  #vrotbar { display:inline-flex; gap:6px; align-items:center; margin-right:8px; color:var(--warn); }
+  #vrotbar.hidden { display:none; }
   .secbox { position:absolute; border-style:solid; border-left-width:3px; border-right-width:3px; pointer-events:none; z-index:1; box-sizing:border-box; }
   .seclabel { position:absolute; top:0; left:0; color:#fff; font-size:12px; font-weight:600; padding:2px 9px; border-radius:0 0 7px 0; pointer-events:auto; cursor:pointer; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; }
   .chip.sc { background:#fff; border:2px solid; }
@@ -961,11 +969,12 @@ function docRow(d) {
 
 function secRows(d) {
   if (!ui.open.has(d.id)) return '';
-  const s = docSections(D.bookmarks.filter(x => x.docId === d.id));
+  const s = docSecList(D.bookmarks.filter(x => bmDocIds(x).includes(d.id)));
+  const firstMulti = s.findIndex(isMulti);
   return `<tr data-id="${esc(d.id)}" class="secs"><td colspan="9" style="background:#f6f8f4;padding:8px 10px 10px 34px">
-    ${s.map(b => `<div class="secline" data-bm="${esc(b.id)}" style="display:flex;align-items:center;gap:10px;padding:3px 6px;border-radius:6px">
+    ${s.map((b, i) => (i === firstMulti ? '<div style="margin:8px 0 2px;font-weight:600;color:var(--muted);font-size:13px">⧉ Multiabschnitte</div>' : '') + `<div class="secline" data-bm="${esc(b.id)}" style="display:flex;align-items:center;gap:10px;padding:3px 6px;border-radius:6px">
         <span style="width:12px;height:12px;border-radius:3px;background:${b.color};display:inline-block"></span><b style="min-width:220px">${esc(b.title)}</b>
-        <span class="b grey">S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</span>
+        <span class="b grey">${esc(pgTxt(b))}</span>
         <span style="color:var(--muted);font-size:13px">${esc(b.category)} · ${esc(gLabel(b.groups))}${b.active ? '' : ' · aus'}</span>
         <button class="ico" data-a="secview" data-bm="${esc(b.id)}" title="Vorschau des Abschnitts">👁</button>
         <button class="ico" data-a="secedit" data-bm="${esc(b.id)}" title="Bearbeiten">✏️</button></div>`).join('')
@@ -1113,10 +1122,11 @@ function viewBms(el) {
         ${D.groups.map(g => `<option value="${esc(g.name)}" ${ui.bgf === g.name ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
       </select>
       <span class="grow"></span>
+      <button id="bjoin" class="sec hidden" title="Die angekreuzten Abschnitte zu einem neuen Multiabschnitt zusammenführen – auch aus verschiedenen Dokumenten">⧉ Zu Multiabschnitt verknüpfen</button>
       <button id="bnew">+ Neues Lesezeichen</button>
     </div>
     <div class="tblwrap"><table>
-      <thead><tr><th>Titel</th><th>Dokument</th><th>Seiten</th><th>Kategorie</th><th>Sort.</th><th>Gruppen</th><th>Aktiv</th><th></th></tr></thead>
+      <thead><tr><th style="width:28px" title="Ankreuzen, um Abschnitte zu einem Multiabschnitt zu verknüpfen">⧉</th><th>Titel</th><th>Dokument</th><th>Seiten</th><th>Kategorie</th><th>Sort.</th><th>Gruppen</th><th>Aktiv</th><th></th></tr></thead>
       <tbody id="brows"></tbody>
     </table></div>`;
   const draw = () => {
@@ -1139,12 +1149,13 @@ function viewBms(el) {
     $('#brows').innerHTML = list.length ? list.map(b => {
       const d = docById(b.docId);
       const h = head(b);
-      const hd = h !== last ? `<tr class="grphead lvl0"><td colspan="8" style="cursor:default"><span class="gh">${esc(h)}</span> <span style="font-weight:400;color:var(--muted)">(${list.filter(x => head(x) === h).length})</span></td></tr>` : '';
+      const hd = h !== last ? `<tr class="grphead lvl0"><td colspan="9" style="cursor:default"><span class="gh">${esc(h)}</span> <span style="font-weight:400;color:var(--muted)">(${list.filter(x => head(x) === h).length})</span></td></tr>` : '';
       last = h;
       return hd + `<tr data-id="${esc(b.id)}">
-        <td><b>${esc(b.title)}</b></td>
-        <td>${d ? esc(d.title) + `<div class="sub">${esc(d.category)}</div>` : '<span class="b err">Dokument fehlt</span>'}</td>
-        <td class="nowrap">S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</td>
+        <td><input type="checkbox" class="bsel" ${bsel.includes(b.id) ? 'checked' : ''} title="Für einen Multiabschnitt auswählen"></td>
+        <td><b>${isMulti(b) ? '⧉ ' : ''}${esc(b.title)}</b>${isMulti(b) ? '<div class="sub">Multiabschnitt</div>' : ''}</td>
+        <td>${crossDoc(b) ? bmDocIds(b).map(id => esc(docShort(id))).join('<br>') + '<div class="sub">mehrere Dokumente</div>' : d ? esc(d.title) + `<div class="sub">${esc(d.category)}</div>` : '<span class="b err">Dokument fehlt</span>'}</td>
+        <td class="nowrap">${esc(pgTxt(b))}</td>
         <td>${esc(b.category)}</td>
         <td>${b.sort === null ? '' : b.sort}</td>
         <td><span class="chip">${esc(gLabel(b.groups))}</span></td>
@@ -1160,13 +1171,38 @@ function viewBms(el) {
   $('#bsort').onchange = (e) => { ui.bsort = e.target.value; draw(); };
   $('#bgf').onchange = (e) => { ui.bgf = e.target.value; draw(); };
   $('#bnew').onclick = () => openBookmark({});
+  /* ---------- bestehende Abschnitte zu einem Multiabschnitt verknüpfen */
+  const joinBtn = () => {
+    bsel = bsel.filter(id => D.bookmarks.some(x => x.id === id));
+    $('#bjoin').classList.toggle('hidden', bsel.length < 2);
+    $('#bjoin').textContent = `⧉ ${bsel.length} Abschnitte zu Multiabschnitt verknüpfen`;
+  };
+  $('#brows').addEventListener('change', (e) => {
+    if (!e.target.classList.contains('bsel')) return;
+    const id = e.target.closest('tr').dataset.id;
+    bsel = bsel.filter(x => x !== id);              /* Reihenfolge des Ankreuzens = Reihenfolge der Stellen */
+    if (e.target.checked) bsel.push(id);
+    joinBtn();
+  });
+  $('#bjoin').onclick = () => {
+    const list = bsel.map(id => D.bookmarks.find(x => x.id === id)).filter(Boolean);
+    if (list.length < 2) return;
+    const parts = [];
+    list.forEach(b => bmParts(b).forEach((pt, k) => parts.push(linkPart(b, pt, k))));
+    const groups = list.some(b => b.groups.some(g => g.toLowerCase() === 'alle')) ? ['alle'] : uniq([].concat(...list.map(b => b.groups)));
+    openBookmark({ title: '', docId: parts[0].docId, from: parts[0].from, to: parts[0].to, fromY: parts[0].fromY, toY: parts[0].toY,
+      parts, category: list[0].category, groups, active: true }, { joinFrom: list.map(b => b.id), onSaved: () => { bsel = []; } });
+  };
+  joinBtn();
   $('#brows').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const bm = D.bookmarks.find(x => x.id === b.closest('tr').dataset.id);
     if (b.dataset.a === 'edit') openBookmark(bm);
     if (b.dataset.a === 'view') previewSection(bm);
     if (b.dataset.a === 'del') {
-      if (!(await confirmBox('Lesezeichen löschen', `„${esc(bm.title)}“ löschen?`, 'Löschen', 'danger'))) return;
+      const used = usedIn(bm.id);
+      if (!(await confirmBox('Lesezeichen löschen', `„${esc(bm.title)}“ löschen?` + (used.length
+        ? `<br><br>🔗 Er ist mit ${used.length === 1 ? 'dem Multiabschnitt' : 'den Multiabschnitten'} ${used.map(x => '„' + esc(x.title) + '“').join(', ')} verknüpft. Dort bleibt die Stelle mit dem jetzigen Stand erhalten (nicht mehr verknüpft).` : ''), 'Löschen', 'danger'))) return;
       D = await api('adminDeleteBookmark', bm.id); toast('Gelöscht'); render();
     }
   };
@@ -1177,16 +1213,27 @@ function openBookmark(b, opts) {
   let groups = b.groups.slice();
   const docs = D.docs.slice().sort((x, y) => x.category.localeCompare(y.category, 'de') || x.title.localeCompare(y.title, 'de'));
   const cats = uniq(D.bookmarks.map(x => x.category).concat('Lesezeichen'));
-  const m = modal(b.id ? 'Lesezeichen bearbeiten' : 'Neues Lesezeichen', `
+  const join = opts && opts.joinFrom ? opts.joinFrom : null;
+  const others = D.bookmarks.filter(x => x.id !== b.id && !(join && join.includes(x.id)))
+    .sort((x, y) => docShort(x.docId).localeCompare(docShort(y.docId), 'de') || x.from - y.from);
+  const m = modal(b.id ? 'Lesezeichen bearbeiten' : isMulti(b) ? 'Neuer Multiabschnitt' : 'Neues Lesezeichen', `
     <label>Titel<input id="bt" value="${esc(b.title)}" placeholder="z. B. Ölwechsel Motor"></label>
     <label>Dokument<select id="bd"><option value="">– Dokument wählen –</option>
       ${docs.map(d => `<option value="${esc(d.id)}" ${d.id === b.docId ? 'selected' : ''}>${esc(d.category)} – ${esc(d.title)}</option>`).join('')}</select></label>
-    <div class="row2">
+    <div class="row2" id="brange">
       <label>Seite von<input id="bf" type="number" min="1" value="${b.from}"></label>
       <label>Seite bis<input id="bto" type="number" min="1" value="${b.to}"></label>
     </div>
-    <p style="margin:-4px 0 14px"><button type="button" class="sec" id="bview">📖 Im PDF auswählen (Start / Ende)</button>
+    <p style="margin:-4px 0 14px" id="bviewp"><button type="button" class="sec" id="bview">📖 Im PDF auswählen (Start / Ende)</button>
       <span id="bpart" style="margin-left:8px;color:var(--muted);font-size:13px"></span></p>
+    <div id="bparts"></div>
+    <p style="margin:-6px 0 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="sec" id="bplus" title="Mehrere Stellen – auch aus verschiedenen Dokumenten – zu einem Abschnitt zusammenführen">＋ Weitere Stelle (Multiabschnitt)</button>
+      <span style="color:var(--muted);font-size:13px">aus</span><select id="bpd" style="max-width:260px">${docs.map(d => `<option value="${esc(d.id)}" ${d.id === b.docId ? 'selected' : ''}>${esc(d.title)}</option>`).join('')}</select></p>
+    <p style="margin:-6px 0 14px"><select id="bpadd" style="max-width:100%" title="Die Stellen eines vorhandenen Abschnitts anhängen (auch aus einem anderen Dokument)">
+      <option value="">⧉ Vorhandenen Abschnitt anhängen …</option>
+      ${others.map(x => `<option value="${esc(x.id)}">${esc(docShort(x.docId))} – ${esc(x.title)} (${esc(pgTxt(x))})</option>`).join('')}</select></p>
+    ${join ? `<label class="chk"><input type="checkbox" id="bjdel"> Die ${join.length} ursprünglichen Abschnitte danach löschen
+      <span style="display:block;color:var(--muted);font-size:13px;margin-top:2px">Sonst bleiben sie bestehen und <b>bleiben verknüpft</b>: Wird einer davon später geändert, ändert sich der Multiabschnitt mit (🔗). Beim Löschen bleibt die Stelle im Multiabschnitt mit dem letzten Stand erhalten.</span></label>` : ''}
     <div class="row2">
       <label>Kategorie<input id="bc" list="bmcats" value="${esc(b.category)}"></label>
       <label>Sortierung<input id="bs" type="number" value="${b.sort === null ? '' : b.sort}"></label>
@@ -1203,13 +1250,19 @@ function openBookmark(b, opts) {
         const before = new Set(D.bookmarks.map(x => x.id));
         const obj = {
           id: b.id, title: $('#bt', m.el).value, docId: $('#bd', m.el).value,
-          from: Number($('#bf', m.el).value), to: Number($('#bto', m.el).value), fromY, toY,
+          from: Number($('#bf', m.el).value), to: Number($('#bto', m.el).value), fromY, toY, parts: parts ? parts.slice() : null,
           category: $('#bc', m.el).value, sort: $('#bs', m.el).value === '' ? null : Number($('#bs', m.el).value),
           groups, active: $('#ba', m.el).checked,
         };
-        if (obj.to < obj.from) return toast('„Seite bis“ muss grösser oder gleich „Seite von“ sein.', true);
+        if (parts) Object.assign(obj, { docId: parts[0].docId, from: parts[0].from, fromY: parts[0].fromY, to: parts[0].to, toY: parts[0].toY });
+        else if (obj.to < obj.from) return toast('„Seite bis“ muss grösser oder gleich „Seite von“ sein.', true);
         D = await api('adminSaveBookmark', obj);
         const id = b.id || (D.bookmarks.find(x => !before.has(x.id)) || {}).id;
+        if (join && $('#bjdel', m.el) && $('#bjdel', m.el).checked) {
+          for (const jid of join) D = await api('adminDeleteBookmark', jid);
+        }
+        if (opts && opts.onSaved) opts.onSaved(id);
+        if (b.id && usedIn(b.id).length) toast(`🔗 Auch in ${usedIn(b.id).map(x => '„' + x.title + '“').join(', ')} übernommen.`);
         /* nächster neuer Abschnitt startet am Ende dieses Abschnitts */
         viewPos[obj.docId] = { p: obj.to, y: Math.max(0, (obj.toY == null ? 1 : obj.toY) - 0.08) };
         if (view === 'docs') ui.open.add(obj.docId);
@@ -1230,6 +1283,7 @@ function openBookmark(b, opts) {
   };
   $('#bd', m.el).onchange = () => {
     pv();
+    if ($('#bpd', m.el)) $('#bpd', m.el).value = $('#bd', m.el).value;
     const d = docById($('#bd', m.el).value);
     if (d && !b.id) groups = d.groups.slice(), $('#bg', m.el).textContent = gLabel(groups);
   };
@@ -1255,6 +1309,68 @@ function openBookmark(b, opts) {
     if (!$('#bt', m.el).value.trim()) $('#bt', m.el).focus();
   };
   $('#bview', m.el).onclick = openViewer;
+
+  /* ---------- Multiabschnitt: mehrere Stellen */
+  let parts = isMulti(b) ? b.parts.map(x => Object.assign({}, x, { docId: partDoc(b, x) })) : null;
+  const cut = (x) => [x.fromY > 0 ? `ab ${Math.round(x.fromY * 100)} %` : '', x.toY < 1 ? `bis ${Math.round(x.toY * 100)} %` : ''].filter(Boolean).join(', ');
+  const renderParts = () => {
+    if (parts && parts.length < 2) {                /* nur noch eine Stelle → normaler Abschnitt */
+      const x = parts[0]; parts = null;
+      if (x) { if (x.docId) $('#bd', m.el).value = x.docId; $('#bf', m.el).value = x.from; $('#bto', m.el).value = x.to; fromY = x.fromY || 0; toY = x.toY == null ? 1 : x.toY; part(); }
+    }
+    $('#brange', m.el).style.display = parts ? 'none' : '';
+    $('#bd', m.el).closest('label').style.display = parts ? 'none' : '';
+    $('#bviewp', m.el).style.display = parts ? 'none' : '';
+    $('#bplus', m.el).textContent = parts ? '＋ Weitere Stelle' : '＋ Weitere Stelle (Multiabschnitt)';
+    $('#bparts', m.el).innerHTML = parts ? `<div style="font-weight:600;margin-bottom:6px">⧉ Multiabschnitt – ${parts.length} Stellen</div>` +
+      parts.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)">
+        <span style="min-width:72px;color:var(--muted)">Stelle ${i + 1}</span><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(docShort(x.docId))}</span><b>S. ${pgRange(x)}</b>${x.ref ? `<span class="chip" style="font-size:12px" title="Verknüpft: ändert sich der Abschnitt „${esc(x.refTitle || '')}“, ändert sich diese Stelle mit">🔗 ${esc(x.refTitle || 'verknüpft')}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(cut(x))}</span>
+        <span class="grow" style="flex:1"></span>
+        ${i ? `<button type="button" class="ico" data-pu="${i}" title="Nach oben">↑</button>` : ''}
+        <button type="button" class="ico" data-pe="${i}" title="Im PDF neu auswählen">📖</button>
+        <button type="button" class="ico" data-px="${i}" title="Stelle entfernen">✕</button></div>`).join('') : '';
+  };
+  const pickPart = async (cur, id) => {
+    if (!id) { toast('Zuerst ein Dokument wählen.', true); return null; }
+    const r = await pickRange(id, cur, b.id);
+    return r ? Object.assign(r, { docId: id }) : null;
+  };
+  $('#bplus', m.el).onclick = async () => {
+    if (!$('#bd', m.el).value) return toast('Zuerst ein Dokument wählen.', true);
+    if (!parts && !picked && !b.id) {
+      toast('Zuerst die erste Stelle auswählen.', true);
+      return openViewer();
+    }
+    const r = await pickPart(null, $('#bpd', m.el).value || $('#bd', m.el).value);
+    if (!r) return;
+    if (!parts) parts = [{ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }];
+    parts.push(r);
+    renderParts();
+  };
+  $('#bpadd', m.el).onchange = (e) => {
+    const x = D.bookmarks.find(y => y.id === e.target.value);
+    e.target.value = '';
+    if (!x) return;
+    if (!parts) {
+      if (!$('#bd', m.el).value) return toast('Zuerst ein Dokument und die erste Stelle wählen.', true);
+      parts = [{ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }];
+    }
+    bmParts(x).forEach((pt, k) => parts.push(linkPart(x, pt, k)));
+    if (!$('#bt', m.el).value.trim()) $('#bt', m.el).focus();
+    renderParts();
+    toast(`„${x.title}“ angehängt`);
+  };
+  $('#bparts', m.el).onclick = async (e) => {
+    const x = e.target.closest('[data-px]'), ed = e.target.closest('[data-pe]'), up = e.target.closest('[data-pu]');
+    if (x) { parts.splice(Number(x.dataset.px), 1); renderParts(); }
+    if (up) { const i = Number(up.dataset.pu); parts.splice(i - 1, 0, parts.splice(i, 1)[0]); renderParts(); }
+    if (ed) {
+      const i = Number(ed.dataset.pe); const wasRef = parts[i].ref;
+      const r = await pickPart(parts[i], parts[i].docId);
+      if (r) { parts[i] = r; renderParts(); if (wasRef) toast('Neu gewählt – diese Stelle ist nicht mehr mit dem ursprünglichen Abschnitt verknüpft.'); }
+    }
+  };
+  renderParts();
   pv();
   if (opts && opts.autoView && b.docId) openViewer();
 }
@@ -1262,10 +1378,42 @@ function openBookmark(b, opts) {
 /* =============================================================== Abschnitts-Farben */
 const SEC_COLORS = ['#2f6b3a', '#1d5a9a', '#b3261e', '#a15c00', '#6a3d9a', '#00838f', '#c2185b', '#5d4037'];
 /** Abschnitte eines Dokuments sortiert, mit Farbe und Verschachtelungs-Ebene */
-function docSections(list) {
+/* Multiabschnitt = Abschnitt aus mehreren Stellen (parts) */
+const isMulti = (b) => !!(b && Array.isArray(b.parts) && b.parts.length > 1);
+const bmParts = (b) => isMulti(b) ? b.parts : [b];
+const pgRange = (p) => p.from + (p.to > p.from ? '–' + p.to : '');
+/* Dokumente eines Abschnitts (Multiabschnitt: alle Dokumente seiner Stellen) */
+const partDoc = (b, pt) => (pt && pt.docId) || b.docId;
+const bmDocIds = (b) => isMulti(b) ? [...new Set(b.parts.map(pt => partDoc(b, pt)))] : [b.docId];
+const crossDoc = (b) => bmDocIds(b).length > 1;
+const docShort = (id) => { const d = docById(id); return d ? d.title : 'Dokument fehlt'; };
+/* gesammelte Stellen für einen Multiabschnitt – bleiben erhalten, wenn im Viewer das Dokument gewechselt wird */
+const multiState = { parts: [], fill: null };
+let bsel = [];                          /* angekreuzte Lesezeichen (Verknüpfen zu Multiabschnitt) */
+/* Stelle, die mit einem vorhandenen Abschnitt verknüpft bleibt: ändert sich der Ursprung, ändert sich die Stelle mit */
+const linkPart = (b, pt, k) => Object.assign({ docId: partDoc(b, pt), from: pt.from, fromY: pt.fromY || 0, to: pt.to, toY: pt.toY == null ? 1 : pt.toY,
+  ref: b.id, refTitle: b.title }, isMulti(b) ? { refk: k } : {});
+/* Multiabschnitte, die Stellen aus diesem Abschnitt verknüpft haben */
+const usedIn = (id) => D.bookmarks.filter(x => x.id !== id && isMulti(x) && x.parts.some(pt => pt.ref === id));
+const pgTxt = (b) => (isMulti(b) ? b.parts.length + ' Stellen · S. ' : 'S. ') + bmParts(b).map(pgRange).join(', ');
+/** Abschnitte eines Dokuments mit Farbe: einfache nach Seite, Multiabschnitte am Schluss */
+function docSecList(list) {
+  return list.slice().sort((a, b) => (isMulti(a) ? 1 : 0) - (isMulti(b) ? 1 : 0) ||
+      a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'))
+    .map((b, i) => Object.assign({}, b, { color: SEC_COLORS[i % SEC_COLORS.length] }));
+}
+function docSections(list, docId) {
   const key = (p, y) => p + y;
-  const out = list.slice().sort((a, b) => a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'))
-    .map((b, i) => Object.assign({}, b, { color: SEC_COLORS[i % SEC_COLORS.length], level: 0 }));
+  /* Multiabschnitte: jede Stelle als eigener Rahmen „⧉ Titel (1/3)“ in der Farbe des Abschnitts */
+  const out = [];
+  docSecList(list).forEach(b => {
+    if (!isMulti(b)) return out.push(Object.assign(b, { level: 0 }));
+    b.parts.forEach((pt, k) => {
+      if (docId && partDoc(b, pt) !== docId) return;      /* nur Stellen aus diesem Dokument einrahmen */
+      out.push(Object.assign({}, b, pt, { docId: partDoc(b, pt), title: `⧉ ${b.title} (${k + 1}/${b.parts.length})`, multiOf: b, level: 0 }));
+    });
+  });
+  out.sort((a, b) => a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'));
   out.forEach((b, i) => {
     const st = key(b.from, b.fromY || 0);
     b.level = out.slice(0, i).filter(o => key(o.to, o.toY == null ? 1 : o.toY) > st).length;
@@ -1289,13 +1437,12 @@ function secBoxes(secs, p, clickable) {
 function previewSection(bm) {
   if (!bm) return;
   const d = docById(bm.docId);
-  const sec = docSections(D.bookmarks.filter(x => x.docId === bm.docId)).find(x => x.id === bm.id) || Object.assign({ color: SEC_COLORS[0] }, bm);
-  const fromY = sec.fromY || 0, toY = sec.toY == null ? 1 : sec.toY;
+  const sec = docSecList(D.bookmarks.filter(x => bmDocIds(x).includes(bm.docId))).find(x => x.id === bm.id) || Object.assign({ color: SEC_COLORS[0] }, bm);
   const ov = document.createElement('div');
   ov.className = 'ov vov';
   ov.innerHTML = `<div class="dlg viewer" style="width:min(980px,100%)">
     <h3><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${sec.color};vertical-align:-1px;margin-right:8px"></span>
-      Vorschau – ${esc(sec.title)} <span style="color:var(--muted);font-weight:400">· ${esc(d ? d.title : '')} · S. ${sec.from}${sec.to > sec.from ? '–' + sec.to : ''}</span></h3>
+      Vorschau – ${esc(sec.title)} <span style="color:var(--muted);font-weight:400">· ${esc(crossDoc(sec) ? bmDocIds(sec).map(docShort).join(' + ') : (d ? d.title : ''))} · ${esc(pgTxt(sec))}</span></h3>
     <div class="vbar">
       <button class="sec" data-a="zout" title="Verkleinern">−</button>
       <button class="sec" data-a="zin" title="Vergrössern">+</button>
@@ -1310,16 +1457,32 @@ function previewSection(bm) {
   document.body.appendChild(ov);
   const main = ov.querySelector('#pmain');
   let pdf = null, loading = null, zoom = 1;
-  const close = () => { try { loading && loading.destroy(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', onKey); };
+  const close = () => { Object.values(pdfs).forEach(x => { try { x.destroy(); } catch (e) {} }); ov.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
 
+  const pdfs = {};                       /* Multiabschnitt: Stellen können aus verschiedenen PDFs stammen */
+  const pdfOf = async (id) => {
+    if (!pdfs[id]) { const [lib, bytes] = await Promise.all([pdfLib(), pdfBytes(id)]); pdfs[id] = await lib.getDocument({ data: bytes.slice() }).promise; }
+    return pdfs[id];
+  };
   const draw = async () => {
     const p1 = (await pdf.getPage(1)).getViewport({ scale: 1 });
     const big = ov.classList.contains('big');
     const w = Math.round(Math.min(main.clientWidth - 40, big ? 1600 : 760) * zoom);
-    const from = Math.min(sec.from, pdf.numPages), to = Math.min(Math.max(sec.to, from), pdf.numPages);
     main.innerHTML = '';
+    const segs = bmParts(sec);
+    for (let k = 0; k < segs.length; k++) {
+    const sg = segs[k];
+    const pdfS = await pdfOf(partDoc(sec, sg));
+    const fromY = sg.fromY || 0, toY = sg.toY == null ? 1 : sg.toY;
+    const from = Math.min(sg.from, pdfS.numPages), to = Math.min(Math.max(sg.to, from), pdfS.numPages);
+    if (segs.length > 1) {
+      const h = document.createElement('div');
+      h.className = 'plab'; h.style.cssText = `font-weight:700;color:${sec.color};margin-top:${k ? 18 : 0}px`;
+      h.textContent = `⧉ Stelle ${k + 1} von ${segs.length} · ${crossDoc(sec) ? docShort(partDoc(sec, sg)) + ' · ' : ''}S. ${pgRange(sg)}`;
+      main.appendChild(h);
+    }
     for (let p = from; p <= to; p++) {
       const y0 = p === from ? fromY : 0, y1 = p === to ? toY : 1;
       const lab = document.createElement('div');
@@ -1330,7 +1493,7 @@ function previewSection(bm) {
       box.style.height = Math.round(w * p1.height / p1.width * (y1 - y0)) + 'px';
       box.style.outline = `3px solid ${sec.color}`;
       main.appendChild(lab); main.appendChild(box);
-      const page = await pdf.getPage(p);
+      const page = await pdfS.getPage(p);
       const v1 = page.getViewport({ scale: 1 });
       const fullH = Math.round(w * v1.height / v1.width);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1341,6 +1504,7 @@ function previewSection(bm) {
       box.style.height = Math.round(fullH * (y1 - y0)) + 'px';
       box.appendChild(c);
       page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+    }
     }
   };
 
@@ -1357,16 +1521,14 @@ function previewSection(bm) {
       $('#pbig', ov).textContent = ov.classList.contains('big') ? '◱ Normal' : '⤢ Grossformat';
       draw().then(() => { main.scrollTop = ratio * main.scrollHeight; });
     }
-    if (a === 'whole') { close(); pickRange(sec.docId, sec, null, { readonly: true }); }
+    if (a === 'whole') { close(); const p0 = bmParts(sec)[0]; pickRange(partDoc(sec, p0), p0, null, { readonly: true }); }
     if (a === 'edit') { close(); openBookmark(D.bookmarks.find(x => x.id === sec.id) || sec); }
   });
   ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
 
   (async () => {
     try {
-      const [lib, bytes] = await Promise.all([pdfLib(), pdfBytes(sec.docId)]);
-      loading = lib.getDocument({ data: bytes.slice() });
-      pdf = await loading.promise;
+      pdf = await pdfOf(partDoc(sec, bmParts(sec)[0]));
       await draw();
     } catch (e) {
       main.innerHTML = `<p class="empty">PDF konnte nicht geladen werden.<br>${esc(e.message || e)}</p>`;
@@ -1401,6 +1563,21 @@ function pdfLib() {
   return pdfLibP;
 }
 
+/* pdf-lib zum Ändern von PDFs (Seiten drehen) – wird erst bei Bedarf geladen */
+let pdfWriterP = null;
+function pdfWriter() {
+  if (!pdfWriterP) {
+    pdfWriterP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https:\/\/cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+      s.onload = () => window.PDFLib ? res(window.PDFLib) : rej(new Error('PDF-Werkzeug fehlt.'));
+      s.onerror = () => { pdfWriterP = null; rej(new Error('PDF-Werkzeug konnte nicht geladen werden (Internet?).')); };
+      document.head.appendChild(s);
+    });
+  }
+  return pdfWriterP;
+}
+
 async function pdfBytes(id) {
   if (!pdfCache.has(id)) {
     const b64 = await api('adminFileB64', id);
@@ -1417,8 +1594,8 @@ async function pdfBytes(id) {
 function pickRange(docId, sel, ownBmId, opts) {
   const d = docById(docId);
   const ro = !!(opts && opts.readonly);
-  const secs = docSections(D.bookmarks.filter(x => x.docId === docId));
-  const others = secs.filter(x => x.id !== ownBmId);
+  let secs = docSections(D.bookmarks.filter(x => bmDocIds(x).includes(docId)), docId);
+  let others = secs.filter(x => x.id !== ownBmId);
   return new Promise(resolve => {
     const ov = document.createElement('div');
     ov.className = 'ov vov';
@@ -1431,9 +1608,15 @@ function pickRange(docId, sel, ownBmId, opts) {
         <button class="sec" data-a="zout" title="Verkleinern">−</button>
         <button class="sec" data-a="zin" title="Vergrössern">+</button>
         <span class="grow"></span>
-        <button data-a="start" id="vbs" class="${ro ? 'hidden' : ''}" title="Danach auf die Stelle im PDF klicken">⇤ Start setzen</button>
-        <button data-a="end" id="vbe" class="${ro ? 'hidden' : ''}" title="Danach auf die Stelle im PDF klicken">Ende setzen ⇥</button>
-        ${ro ? '<button data-a="newsec">+ Neuer Abschnitt</button>' : ''}
+        ${ro ? `<select id="vdoc" title="Anderes Dokument öffnen – gesammelte Stellen eines Multiabschnitts bleiben erhalten" style="max-width:220px">
+          <option value="">📄 Dokument wechseln …</option>
+          ${D.docs.slice().sort((x, y) => x.title.localeCompare(y.title, 'de')).filter(x => x.id !== docId).map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select>` : ''}
+        ${ro ? `<span id="vrotbar" class="hidden"><b id="vrotn"></b>
+          <button data-a="rotsave" title="Die gedrehten Seiten im PDF in Google Drive speichern">💾 Drehung speichern</button>
+          <button class="sec" data-a="rotreset">Verwerfen</button></span>` : ''}
+        <button data-a="start" id="vbs" title="Danach auf die Stelle im PDF klicken (Taste S = Seitenanfang)">⇤ Start setzen</button>
+        <button data-a="end" id="vbe" title="Danach auf die Stelle im PDF klicken (Taste E = Seitenende)">Ende setzen ⇥</button>
+        ${ro ? '<button data-a="save" id="vsave" class="hidden">💾 Abschnitt speichern …</button>' : ''}
       </div>
       <div class="vinfo" id="vinfo"></div>
       <div class="vbody">
@@ -1442,7 +1625,7 @@ function pickRange(docId, sel, ownBmId, opts) {
       </div>
       <div class="foot">
         <span style="flex:1;color:var(--muted);font-size:13px;align-self:center">${ro
-          ? 'Klick auf die Beschriftung eines Abschnitts öffnet ihn zum Bearbeiten.'
+          ? 'Neuer Abschnitt: <b>Start setzen</b> und <b>Ende setzen</b> (oder Tasten <b>S</b> / <b>E</b>) → Angaben eingeben → speichern → gleich weiter mit dem nächsten. Klick auf eine Beschriftung bearbeitet den Abschnitt. <b>⟲ ⟳</b> oben rechts auf einer Seite dreht sie.'
           : 'Tipp: Tasten <b>S</b> / <b>E</b> setzen Start/Ende auf den Anfang bzw. das Ende der aktuellen Seite.'}</span>
         <button class="sec" data-a="cancel">${ro ? 'Schliessen' : 'Abbrechen'}</button>
         <button data-a="ok" id="vok" class="${ro ? 'hidden' : ''}" disabled>Auszug übernehmen</button>
@@ -1453,6 +1636,10 @@ function pickRange(docId, sel, ownBmId, opts) {
     const main = q('#vmain');
     let pdf = null, loading = null, n = 0, cur = 1, zoom = 1, obs = null, tobs = null, ratio = 1.414, mode = null;
     let A = !ro && sel && sel.from ? { p: sel.from, y: sel.fromY || 0 } : null;
+    let lastSaved = null;                 /* zuletzt im Viewer gespeicherter Abschnitt */
+    const MS = multiState;                /* gesammelte Stellen für einen Multiabschnitt (auch aus anderen Dokumenten) */
+    const partLbl = (x, always) => (always || x.docId !== docId ? '«' + docShort(x.docId) + '» ' : '') + 'S. ' + pgRange(x);
+    const rot = {};                       /* noch nicht gespeicherte Drehungen pro Seite (90/180/270) */
     let B = !ro && sel && sel.to ? { p: sel.to, y: sel.toY == null ? 1 : sel.toY } : null;
     const before = (x, y) => x.p < y.p || (x.p === y.p && x.y < y.y);
     const pct = (y) => Math.round(y * 100);
@@ -1472,15 +1659,20 @@ function pickRange(docId, sel, ownBmId, opts) {
       q('#vbe').classList.toggle('active', mode === 'end');
       main.classList.toggle('picking', !!mode);
       const hint = mode ? `<b style="color:var(--warn)">Jetzt auf die Stelle im PDF klicken, wo der Abschnitt ${mode === 'start' ? 'beginnt' : 'endet'}.</b> (Esc = abbrechen)` : '';
-      const txt = ro ? `<b>${secs.length} Abschnitt${secs.length === 1 ? '' : 'e'}</b>`
-        : A && B ? `Auszug: <b>${pos(A)} bis ${pos(B, true)}</b>`
+      const txt = A && B ? `${ro ? 'Neuer Abschnitt' : 'Auszug'}: <b>${pos(A)} bis ${pos(B, true)}</b>`
+        : A ? `Start: <b>${pos(A)}</b> – jetzt „Ende setzen“`
+        : ro && MS.parts.length ? `<b style="color:#1d5a9a">⧉ Multiabschnitt: ${MS.parts.length} Stelle${MS.parts.length > 1 ? 'n' : ''} gesammelt (${MS.parts.map(partLbl).join(', ')}).</b> Jetzt die nächste Stelle markieren – auch in einem anderen Dokument (oben „📄 Dokument wechseln“). <button class="chip" data-a="multidrop">✕ verwerfen</button>`
+        : ro && lastSaved ? `<b style="color:var(--accent)">✓ „${esc(lastSaved.title)}“ gespeichert.</b> Weiter mit dem nächsten Abschnitt: auf die Stelle klicken, wo er beginnt.${lastSaved.docId === docId ? ` <button class="chip" data-a="startafter">⇤ direkt nach „${esc(lastSaved.title)}“ beginnen</button>` : ''}`
+        : ro ? `<b>${secs.length} Abschnitt${secs.length === 1 ? '' : 'e'}</b>`
         : A ? `Start: <b>${pos(A)}</b> – jetzt „Ende setzen“`
         : 'Mit „Start setzen“ und „Ende setzen“ den Abschnitt markieren – auch mitten auf einer Seite.';
-      q('#vinfo').innerHTML = (hint || txt) + (others.length
+      const lead = ro && (lastSaved || MS.parts.length) && !A && !B ? txt : (hint || txt);   /* nach dem Speichern: Bestätigung + Knopf zeigen */
+      q('#vinfo').innerHTML = lead + (others.length
         ? ' <span style="color:var(--muted);margin-left:10px">' + (ro ? '' : 'Bestehende:') + '</span> ' +
           others.map(o => `<button class="chip sc" style="border-color:${o.color};color:${o.color}" data-go="${o.from}" data-gy="${o.fromY || 0}">${esc(o.title)} · S. ${o.from}${o.to > o.from ? '–' + o.to : ''}</button>`).join(' ')
         : '');
       q('#vok').disabled = !(A && B);
+      if (ro) q('#vsave').classList.toggle('hidden', !(A && B));
       main.querySelectorAll('.vpage').forEach(pg => {
         const p = Number(pg.dataset.p);
         const sh = pg.querySelector('.shade'), ms = pg.querySelector('.mk.s'), me = pg.querySelector('.mk.e');
@@ -1488,6 +1680,12 @@ function pickRange(docId, sel, ownBmId, opts) {
           const t = p === A.p ? A.y : 0, b = p === B.p ? B.y : 1;
           sh.style.display = ''; sh.style.top = t * 100 + '%'; sh.style.height = Math.max(0, b - t) * 100 + '%';
         } else sh.style.display = 'none';
+        pg.querySelectorAll('.mpart').forEach(x => x.remove());
+        MS.parts.forEach((x, k) => {
+          if (x.docId !== docId || p < x.from || p > x.to) return;
+          const t = p === x.from ? (x.fromY || 0) : 0, b2 = p === x.to ? (x.toY == null ? 1 : x.toY) : 1;
+          pg.insertAdjacentHTML('beforeend', `<div class="mpart" style="top:${t * 100}%;height:${(b2 - t) * 100}%">${p === x.from ? `<span>⧉ Stelle ${k + 1}</span>` : ''}</div>`);
+        });
         ms.style.display = A && A.p === p ? '' : 'none'; if (A) ms.style.top = A.y * 100 + '%';
         me.style.display = B && B.p === p ? '' : 'none'; if (B) me.style.top = B.y * 100 + '%';
       });
@@ -1523,27 +1721,141 @@ function pickRange(docId, sel, ownBmId, opts) {
           <div class="mk e" style="display:none"><span>Ende</span></div>
           <div class="guide" style="display:none"></div>
           ${secBoxes(others, p, true)}
+          ${ro ? `<div class="vrotb"><button class="sec" data-rot="-90" data-p="${p}" title="Seite ${p} nach links drehen">⟲</button><button class="sec" data-rot="90" data-p="${p}" title="Seite ${p} nach rechts drehen">⟳</button></div><div class="vrotm" style="display:none"></div>` : ''}
           <div class="pno">${p}</div></div>`;
       }
       main.innerHTML = html;
-      obs = new IntersectionObserver(es => es.forEach(async e => {
+      obs = new IntersectionObserver(es => es.forEach(e => {
         if (!e.isIntersecting || e.target.dataset.done) return;
         e.target.dataset.done = '1';
-        const page = await pdf.getPage(Number(e.target.dataset.p));
-        const v1 = page.getViewport({ scale: 1 });
-        const cw = e.target.clientWidth;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const vp = page.getViewport({ scale: cw / v1.width * dpr });
-        const c = document.createElement('canvas');
-        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-        e.target.style.height = Math.round(cw * v1.height / v1.width) + 'px';
-        e.target.insertBefore(c, e.target.firstChild);
-        page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+        drawPage(e.target);
       }), { root: main, rootMargin: '800px 0px' });
       main.querySelectorAll('.vpage').forEach(el => obs.observe(el));
       marks();
       goTo(keep);
     };
+    /* eine Seite zeichnen (mit evtl. noch nicht gespeicherter Drehung) */
+    const drawPage = async (el) => {
+      const p = Number(el.dataset.p);
+      const page = await pdf.getPage(p);
+      const r = ((page.rotate || 0) + (rot[p] || 0)) % 360;
+      const v1 = page.getViewport({ scale: 1, rotation: r });
+      const cw = el.clientWidth;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: cw / v1.width * dpr, rotation: r });
+      const c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      el.style.height = Math.round(cw * v1.height / v1.width) + 'px';
+      el.querySelectorAll('canvas').forEach(x => x.remove());
+      el.insertBefore(c, el.firstChild);
+      page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      const m = el.querySelector('.vrotm');
+      if (m) { m.style.display = rot[p] ? '' : 'none'; m.textContent = rot[p] ? `↻ um ${rot[p] === 270 ? '90° nach links' : rot[p] === 90 ? '90° nach rechts' : '180°'} gedreht – noch nicht gespeichert` : ''; }
+    };
+    const rotInfo = () => {
+      if (!ro) return;
+      const ps = Object.keys(rot).filter(k => rot[k]).map(Number).sort((a, b) => a - b);
+      q('#vrotbar').classList.toggle('hidden', !ps.length);
+      q('#vrotn').textContent = ps.length ? `Gedreht: Seite ${ps.join(', ')}` : '';
+    };
+    /* Abschnitts-Rahmen neu zeichnen (nach dem Speichern) */
+    const refreshBoxes = () => {
+      secs = docSections(D.bookmarks.filter(x => bmDocIds(x).includes(docId)), docId);
+      others = secs.filter(x => x.id !== ownBmId);
+      main.querySelectorAll('.vpage').forEach(pg => {
+        pg.querySelectorAll('.secbox').forEach(x => x.remove());
+        pg.querySelector('.pno').insertAdjacentHTML('beforebegin', secBoxes(others, Number(pg.dataset.p), true));
+      });
+    };
+    /* Popup: Angaben zum neuen Abschnitt, speichern, im Viewer weiter */
+    let saving = false;
+    const quickSave = () => {
+      if (!ro || !A || !B || saving) return;
+      saving = true;
+      const cats = uniq(D.bookmarks.map(x => x.category).concat('Lesezeichen'));
+      const prev = lastSaved || {};
+      let groups = (prev.groups || (d ? d.groups : ['alle'])).slice();
+      const curPart = { docId, from: A.p, fromY: A.y, to: B.p, toY: B.y };
+      const all = MS.parts.concat([curPart]);
+      const m = modal(all.length > 1 ? `Neuer Multiabschnitt (${all.length} Stellen)` : 'Neuer Abschnitt', `
+        ${all.length > 1 ? `<div style="margin:0 0 12px">${all.map((x, k) => `<div style="padding:2px 0;color:var(--muted)">⧉ Stelle ${k + 1}: <b style="color:#1d2733">${esc(partLbl(x, true))}</b>${k === all.length - 1 ? ' (neu)' : ''}</div>`).join('')}</div>`
+          : `<p style="margin:0 0 12px;color:var(--muted)">${esc(d ? d.title : '')} · <b>${pos(A)} bis ${pos(B, true)}</b></p>`}
+        <label>Titel<input id="qt" placeholder="z. B. Ölwechsel Motor" autocomplete="off"></label>
+        <div class="row2">
+          <label>Kategorie<input id="qc" list="qcats" value="${esc(prev.category || 'Lesezeichen')}"></label>
+          <label>Sortierung<input id="qs" type="number" placeholder="leer = nach Titel"></label>
+        </div>
+        <datalist id="qcats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <label>Sichtbar für Gruppen<br><button type="button" class="chip" id="qg" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
+        <label class="chk"><input type="checkbox" id="qa" checked> Aktiv</label>`, [
+        { label: 'Abbrechen', cls: 'sec', onClick: (close) => { close(); saving = false; } },
+        { label: '＋ Weitere Stelle', cls: 'sec', onClick: (close) => {
+            /* diese Stelle merken und die nächste markieren – zusammen ein Multiabschnitt */
+            MS.fill = { t: $('#qt', m.el).value, c: $('#qc', m.el).value, s: $('#qs', m.el).value, a: $('#qa', m.el).checked, g: groups };
+            MS.parts.push(curPart);
+            close(); saving = false;
+            A = null; B = null; mode = 'start'; lastSaved = null;
+            marks();
+          } },
+        { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
+            const title = $('#qt', m.el).value.trim();
+            if (!title) { toast('Bitte einen Titel eingeben.', true); $('#qt', m.el).focus(); throw new Error('kein Titel'); }
+            const before = new Set(D.bookmarks.map(x => x.id));
+            const obj = { id: '', title, docId: all[0].docId, from: all[0].from, fromY: all[0].fromY, to: all[0].to, toY: all[0].toY, parts: all.length > 1 ? all : null,
+              category: $('#qc', m.el).value.trim() || 'Lesezeichen', sort: $('#qs', m.el).value === '' ? null : Number($('#qs', m.el).value),
+              groups, active: $('#qa', m.el).checked };
+            D = await api('adminSaveBookmark', obj);
+            const nb = D.bookmarks.find(x => !before.has(x.id)) || obj;
+            close(); saving = false;
+            const endP = all[all.length - 1];
+            lastSaved = Object.assign({}, obj, endP, { id: nb.id });
+            MS.parts.length = 0; MS.fill = null;
+            viewPos[docId] = { p: endP.to, y: Math.max(0, (endP.toY == null ? 1 : endP.toY) - 0.08) };
+            refreshBoxes();
+            A = null; B = null;
+            mode = 'start';                         /* gleich weiter: nächster Klick setzt den Start */
+            marks();
+            goTo(endP.to, Math.max(0, (endP.toY == null ? 1 : endP.toY) - 0.1));
+            savedAnim('Gespeichert', (all.length > 1 ? '⧉ ' : '') + title);
+            dirtyAfterViewer = true;
+          } },
+      ]);
+      $('#qg', m.el).onclick = async () => { groups = await pickGroups(groups); $('#qg', m.el).textContent = gLabel(groups); };
+      if (MS.fill) {                         /* Angaben vom Multiabschnitt behalten */
+        $('#qt', m.el).value = MS.fill.t; $('#qc', m.el).value = MS.fill.c; $('#qs', m.el).value = MS.fill.s; $('#qa', m.el).checked = MS.fill.a;
+        groups = MS.fill.g; $('#qg', m.el).textContent = gLabel(groups);
+      }
+      const go = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); [...m.el.querySelectorAll('.foot button')].pop().click(); } };
+      m.el.addEventListener('keydown', go);
+      /* Popup ohne Klick neben das Fenster schliessen (sonst gehen Eingaben verloren) */
+      new MutationObserver((_, o) => { if (!m.el.isConnected) { saving = false; o.disconnect(); } }).observe(document.body, { childList: true });
+    };
+    /* gedrehte Seiten ins PDF schreiben (pdf-lib im Browser), danach neu laden */
+    const saveRotation = async (btn) => {
+      const ps = Object.keys(rot).filter(k => rot[k]).map(Number).sort((a, b) => a - b);
+      if (!ps.length) return;
+      const hit = others.filter(b => ps.some(p => p >= b.from && p <= b.to));
+      if (hit.length && !(await confirmBox('Seiten mit Abschnitten drehen?',
+        `Auf ${ps.length === 1 ? 'dieser Seite' : 'diesen Seiten'} liegen Abschnitte (${hit.map(b => '„' + esc(b.title) + '“').join(', ')}). Ihre Start-/End-Positionen beziehen sich auf die bisherige Ausrichtung und müssen danach evtl. neu gesetzt werden. Auch Kommentare der Benutzer auf diesen Seiten können verrutschen.<br><br>Trotzdem drehen?`, 'Drehen'))) return;
+      await withBusy(btn, 'Speichert …', async () => {
+        const L = await pdfWriter();
+        const doc = await L.PDFDocument.load(await pdfBytes(docId), { ignoreEncryption: true });
+        ps.forEach(p => { const pg = doc.getPage(p - 1); pg.setRotation(L.degrees(((pg.getRotation().angle || 0) + rot[p]) % 360)); });
+        const out = await doc.save();
+        let bin = '';
+        for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+        D = await api('adminReplacePdf', docId, btoa(bin));
+        pdfCache.delete(docId);
+      });
+      const at = cur;
+      finish(null);
+      render();
+      savedAnim('Gedreht', ps.length === 1 ? 'Seite ' + ps[0] : ps.length + ' Seiten');
+      toast('Im PDF gespeichert – nicht vergessen: Veröffentlichen');
+      pickRange(docId, { from: at, fromY: 0, to: at, toY: 1 }, null, { readonly: true });
+    };
+    let dirtyAfterViewer = false;
+
     const onScroll = () => {
       const mid = main.scrollTop + main.clientHeight * 0.35;
       let p = 1;
@@ -1586,7 +1898,7 @@ function pickRange(docId, sel, ownBmId, opts) {
       g.className = 'guide ' + (mode === 'start' ? 's' : 'e');
     });
     main.addEventListener('click', (e) => {
-      if (!mode) return;
+      if (!mode || e.target.closest('.vrotb')) return;
       const pg = e.target.closest('.vpage'); if (!pg) return;
       const at = { p: Number(pg.dataset.p), y: yAt(e, pg) };
       if (mode === 'start') {
@@ -1597,9 +1909,11 @@ function pickRange(docId, sel, ownBmId, opts) {
         if (!A || !before(A, B)) A = { p: B.p, y: 0 };
         if (!before(A, B)) { B = null; toast('Das Ende muss nach dem Start liegen.', true); }
       }
-      mode = null;
-      main.querySelectorAll('.guide').forEach(g => g.style.display = 'none');
+      /* nach dem Start gleich mit dem Ende weiter – ohne nochmals „Ende setzen“ zu klicken */
+      mode = mode === 'start' && !B ? 'end' : (mode === 'end' && !B ? 'end' : null);
+      if (!mode) main.querySelectorAll('.guide').forEach(g => g.style.display = 'none');
       marks();
+      if (ro && A && B) setTimeout(quickSave, 150);
     });
 
     /* ---------- Miniaturen */
@@ -1626,23 +1940,56 @@ function pickRange(docId, sel, ownBmId, opts) {
       if (x === 'next') goTo(cur + 1);
       if (x === 'zin') { zoom = Math.min(4, zoom * 1.25); layout(); }
       if (x === 'zout') { zoom = Math.max(0.4, zoom / 1.25); layout(); }
-      if ((x === 'start' || x === 'end') && !ro) { mode = mode === x ? null : x; marks(); }
-      if (x === 'cancel') { finish(null); if (ro) refreshAll(); }
-      if (x === 'newsec') { finish(null); openBookmark({ docId, groups: d ? d.groups.slice() : ['alle'] }, { autoView: true, returnTo: 'viewer' }); }
+      if (x === 'start' || x === 'end') { mode = mode === x ? null : x; marks(); }
+      if (x === 'cancel') {
+        if (ro && Object.keys(rot).some(k => rot[k])) {
+          confirmBox('Drehung verwerfen?', 'Die gedrehten Seiten sind noch nicht gespeichert. Trotzdem schliessen?', 'Schliessen')
+            .then(okk => { if (okk) { finish(null); refreshAll(); } });
+          return;
+        }
+        finish(null); if (ro) refreshAll();
+      }
+      if (x === 'save') quickSave();
+      if (x === 'multidrop') { MS.parts.length = 0; MS.fill = null; marks(); }
+      if (x === 'startafter' && lastSaved) {
+        A = lastSaved.toY == null || lastSaved.toY >= 0.97 ? (lastSaved.to < n ? { p: lastSaved.to + 1, y: 0 } : { p: lastSaved.to, y: 1 }) : { p: lastSaved.to, y: lastSaved.toY };
+        B = null; mode = 'end'; marks(); goTo(A.p, Math.max(0, A.y - 0.05));
+      }
+      if (x === 'rotreset') { Object.keys(rot).forEach(k => delete rot[k]); main.querySelectorAll('.vpage').forEach(el => { if (el.dataset.done) drawPage(el); }); rotInfo(); }
       if (x === 'ok' && A && B) finish({ from: A.p, fromY: A.y, to: B.p, toY: B.y });
     };
 
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if ([...document.querySelectorAll('.ov')].pop() !== ov) return;      /* ein Popup liegt darüber */
       if (e.key === 'Escape') { if (mode) { mode = null; marks(); } else act('cancel'); return; }
-      if (ro) return;
-      if (e.key === 's' || e.key === 'S') { A = { p: cur, y: 0 }; if (B && !before(A, B)) B = null; mode = null; marks(); }
-      if (e.key === 'e' || e.key === 'E') { B = { p: cur, y: 1 }; if (!A || !before(A, B)) A = { p: cur, y: 0 }; mode = null; marks(); }
+      if (e.key === 's' || e.key === 'S') { A = { p: cur, y: 0 }; if (B && !before(A, B)) B = null; mode = B ? null : 'end'; marks(); }
+      if (e.key === 'e' || e.key === 'E') { B = { p: cur, y: 1 }; if (!A || !before(A, B)) A = { p: cur, y: 0 }; mode = null; marks(); if (ro) setTimeout(quickSave, 150); }
     };
     document.addEventListener('keydown', onKey);
 
+    /* anderes Dokument öffnen – gesammelte Stellen (Multiabschnitt) bleiben in multiState */
+    ov.addEventListener('change', async (e) => {
+      if (e.target.id !== 'vdoc' || !e.target.value) return;
+      const nid = e.target.value;
+      if (Object.keys(rot).some(k => rot[k]) && !(await confirmBox('Drehung verwerfen?', 'Die gedrehten Seiten sind noch nicht gespeichert. Trotzdem wechseln?', 'Wechseln'))) { e.target.value = ''; return; }
+      if (A && !B) toast('Der angefangene Start wurde verworfen.');
+      finish(null);
+      pickRange(nid, null, null, { readonly: true });
+    });
     ov.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-a]'); if (btn) return act(btn.dataset.a);
+      const rb = e.target.closest('[data-rot]');
+      if (rb) {
+        e.stopPropagation();
+        const p = Number(rb.dataset.p);
+        rot[p] = (((rot[p] || 0) + Number(rb.dataset.rot)) % 360 + 360) % 360;
+        const el = pageEl(p); if (el) drawPage(el);
+        rotInfo();
+        return;
+      }
+      const btn = e.target.closest('[data-a]');
+      if (btn && btn.dataset.a === 'rotsave') return saveRotation(btn);
+      if (btn) return act(btn.dataset.a);
       const go = e.target.closest('[data-go]'); if (go) return goTo(Number(go.dataset.go), Number(go.dataset.gy || 0));
       const lab = e.target.closest('[data-sec]');
       if (lab && !mode) {
@@ -1713,24 +2060,19 @@ function viewUsers(el) {
       <span class="grow"></span>
       <button id="unew">+ Benutzer hinzufügen</button>
     </div>
-    <div class="bar" style="margin-top:-4px">
-      <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">📢 Kommentare freigeben dürfen Benutzer mit Präfix
-        <input id="usp" value="${esc((D.sharePrefixes || []).join(', '))}" placeholder="z. B. Kantonsmitarbeiter" style="min-width:220px"></label>
-      <button id="uspSave" class="sec">Speichern</button>
-      <span style="color:var(--muted);font-size:13px">mehrere mit Komma trennen · leer = niemand</span>
-    </div>
+
     <div class="tblwrap"><table>
       <thead><tr><th>Benutzername</th><th>Name</th><th>Gruppen</th><th>PIN</th><th>Sync</th><th>Letzter Kontakt</th><th>Gerät · App</th><th></th></tr></thead>
       <tbody id="urows"></tbody>
     </table></div>`;
   const draw = () => {
     const q = (ui.uq || '').toLowerCase();
-    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note, u.prefix].join(' ').toLowerCase().includes(q))
+    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note, u.kanton ? 'Kantonsmitarbeiter' : ''].join(' ').toLowerCase().includes(q))
       .sort((a, b) => a.username.localeCompare(b.username, 'de', { numeric: true }));
     $('#urows').innerHTML = list.length ? list.map(u => `
       <tr data-u="${esc(u.username)}" style="${u.active ? '' : 'opacity:.55'}">
         <td><code>${esc(u.username)}</code></td>
-        <td>${u.prefix ? (canShareP(u.prefix) ? `<span class="chip" style="background:var(--infobg);color:var(--info);margin-right:6px" title="Präfix – darf Kommentare freigeben">📢 ${esc(u.prefix)}</span>` : `<span class="chip" style="margin-right:6px" title="Präfix – darf nicht freigeben">${esc(u.prefix)}</span>`) : ''}<b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
+        <td>${u.kanton ? `<span class="chip" style="background:var(--infobg);color:var(--info);margin-right:6px" title="Kantonsmitarbeiter – darf Kommentare freigeben">📢 Kantonsmitarbeiter</span>` : ''}<b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
         <td><span class="chip">${esc(gLabel(u.groups))}</span></td>
         <td>${u.pin ? '🔒 ja' : '<span style="color:var(--muted)">–</span>'}</td>
         <td>${userSync(u)}</td>
@@ -1744,9 +2086,6 @@ function viewUsers(el) {
   draw();
   $('#uq').oninput = (e) => { ui.uq = e.target.value; draw(); };
   $('#unew').onclick = () => openUser({});
-  $('#uspSave').onclick = async () => {
-    D = await api('adminSaveSharePrefixes', $('#usp').value); render(); savedAnim('Gespeichert', 'Freigabe-Präfix');
-  };
   $('#urows').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const u = D.users.find(x => x.username === b.closest('tr').dataset.u);
@@ -1758,23 +2097,16 @@ function viewUsers(el) {
   };
 }
 
-function canShareP(p) {
-  const x = String(p || '').trim().toLowerCase();
-  return !!x && (D.sharePrefixes || []).some(y => y.toLowerCase() === x);
-}
-
 function openUser(u) {
   const isNew = !u.username;
-  u = Object.assign({ username: '', name: '', groups: ['alle'], active: true, pin: '', note: '', prefix: '' }, u);
-  const prefixes = [...new Set(D.users.map(x => x.prefix).filter(Boolean))].sort();
+  u = Object.assign({ username: '', name: '', groups: ['alle'], active: true, pin: '', note: '', kanton: false }, u);
   let groups = u.groups.slice();
   const m = modal(isNew ? 'Benutzer hinzufügen' : 'Benutzer bearbeiten', `
     <label>Benutzername oder E-Mail-Adresse (für die Anmeldung auf dem Tablet)<input id="un" value="${esc(u.username)}" placeholder="z. B. hans.muster oder hans@firma.ch" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
     <label>Name<input id="unm" value="${esc(u.name)}" placeholder="z. B. Hans Muster"></label>
     <label>Gruppen (welche Dokumente der Benutzer bekommt)<br><button type="button" class="chip" id="ug" style="margin-top:6px">${esc(gLabel(groups))}</button></label>
-    <label>Präfix (optional, z. B. Kantonsmitarbeiter)<input id="upx" value="${esc(u.prefix)}" list="upxl" placeholder="leer = kein Präfix" autocomplete="off">
-      <datalist id="upxl">${prefixes.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <span style="display:block;color:var(--muted);font-size:13px;margin-top:4px">Kommentare freigeben dürfen nur Benutzer, deren Präfix oben in der Benutzerliste als berechtigt eingetragen ist (z. B. Kantonsmitarbeiter): für alle, die das Dokument haben, oder nur für Benutzer mit demselben Präfix.</span></label>
+    <label class="chk"><input type="checkbox" id="ukt" ${u.kanton ? 'checked' : ''}> 📢 Kantonsmitarbeiter
+      <span style="display:block;color:var(--muted);font-size:13px;margin-top:2px">darf Kommentare freigeben – für alle, die das Dokument haben, oder nur für andere Kantonsmitarbeiter</span></label>
     <label>PIN (optional, 4–8 Ziffern)<input id="upin" value="${esc(u.pin)}" inputmode="numeric" placeholder="leer = ohne PIN" autocomplete="off"></label>
     <label>Notiz<textarea id="uno">${esc(u.note)}</textarea></label>
     <label class="chk"><input type="checkbox" id="ua" ${u.active ? 'checked' : ''}> Aktiv (ausschalten = gesperrt, bekommt nichts mehr)</label>
@@ -1782,7 +2114,7 @@ function openUser(u) {
     { label: 'Abbrechen', cls: 'sec' },
     { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
         const obj = { oldUsername: isNew ? '' : u.username, username: $('#un', m.el).value.trim(), name: $('#unm', m.el).value,
-          groups, pin: $('#upin', m.el).value.trim(), note: $('#uno', m.el).value, prefix: $('#upx', m.el).value.trim(), active: $('#ua', m.el).checked };
+          groups, pin: $('#upin', m.el).value.trim(), note: $('#uno', m.el).value, kanton: $('#ukt', m.el).checked, active: $('#ua', m.el).checked };
         D = await api('adminSaveUser', obj);
         close(); render();
         flash(`#urows tr[data-u="${CSS.escape(obj.username)}"]`);
