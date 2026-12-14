@@ -767,6 +767,7 @@ function viewDocs(el) {
     if (b.dataset.a === 'view') pickRange(d.id, null, null, { readonly: true });
     if (b.dataset.a === 'exp') { ui.open.has(d.id) ? ui.open.delete(d.id) : ui.open.add(d.id); draw(); }
     if (b.dataset.a === 'secedit') openBookmark(D.bookmarks.find(x => x.id === b.dataset.bm));
+    if (b.dataset.a === 'secdel') delBookmark(D.bookmarks.find(x => x.id === b.dataset.bm));
     if (b.dataset.a === 'secview') previewSection(D.bookmarks.find(x => x.id === b.dataset.bm));
     if (b.dataset.a === 'del') {
       if (dirty[d.id]) return toast('Zuerst Änderungen speichern.', true);
@@ -988,7 +989,8 @@ function secRows(d) {
         <span class="b grey">${esc(pgTxt(b))}</span>
         <span style="color:var(--muted);font-size:13px">${esc(b.category)} · ${esc(gLabel(b.groups))}${b.active ? '' : ' · aus'}</span>
         <button class="ico" data-a="secview" data-bm="${esc(b.id)}" title="Vorschau des Abschnitts">👁</button>
-        <button class="ico" data-a="secedit" data-bm="${esc(b.id)}" title="Bearbeiten">✏️</button></div>`).join('')
+        <button class="ico" data-a="secedit" data-bm="${esc(b.id)}" title="Bearbeiten">✏️</button>
+        <button class="ico" data-a="secdel" data-bm="${esc(b.id)}" title="Löschen">🗑</button></div>`).join('')
       || '<div style="color:var(--muted)">Noch keine Abschnitte.</div>'}
     <button class="sec" data-a="bm" style="margin-top:6px">+ Abschnitt aus diesem PDF</button></td></tr>`;
 }
@@ -1210,12 +1212,7 @@ function viewBms(el) {
     const bm = D.bookmarks.find(x => x.id === b.closest('tr').dataset.id);
     if (b.dataset.a === 'edit') openBookmark(bm);
     if (b.dataset.a === 'view') previewSection(bm);
-    if (b.dataset.a === 'del') {
-      const used = usedIn(bm.id);
-      if (!(await confirmBox('Lesezeichen löschen', `„${esc(bm.title)}“ löschen?` + (used.length
-        ? `<br><br>🔗 Er ist mit ${used.length === 1 ? 'dem Multiabschnitt' : 'den Multiabschnitten'} ${used.map(x => '„' + esc(x.title) + '“').join(', ')} verknüpft. Dort bleibt die Stelle mit dem jetzigen Stand erhalten (nicht mehr verknüpft).` : ''), 'Löschen', 'danger'))) return;
-      D = await api('adminDeleteBookmark', bm.id); toast('Gelöscht'); render();
-    }
+    if (b.dataset.a === 'del') return delBookmark(bm);
   };
 }
 
@@ -1407,6 +1404,16 @@ let bsel = [];                          /* angekreuzte Lesezeichen (Verknüpfen 
 /* Stelle, die mit einem vorhandenen Abschnitt verknüpft bleibt: ändert sich der Ursprung, ändert sich die Stelle mit */
 const linkPart = (b, pt, k) => Object.assign({ docId: partDoc(b, pt), from: pt.from, fromY: pt.fromY || 0, to: pt.to, toY: pt.toY == null ? 1 : pt.toY,
   ref: b.id, refTitle: b.title }, pt.shape ? { shape: pt.shape } : {}, isMulti(b) ? { refk: k } : {});
+/** Abschnitt löschen (mit Hinweis, falls er in Multiabschnitten verknüpft ist) */
+async function delBookmark(bm) {
+  if (!bm) return;
+  const used = usedIn(bm.id);
+  if (!(await confirmBox(isMulti(bm) ? 'Multiabschnitt löschen' : 'Abschnitt löschen', `„${esc(bm.title)}“ löschen?` + (used.length
+    ? `<br><br>🔗 Er ist mit ${used.length === 1 ? 'dem Multiabschnitt' : 'den Multiabschnitten'} ${used.map(x => '„' + esc(x.title) + '“').join(', ')} verknüpft. Dort bleibt die Stelle mit dem jetzigen Stand erhalten (nicht mehr verknüpft).` : ''), 'Löschen', 'danger'))) return;
+  D = await api('adminDeleteBookmark', bm.id);
+  toast('Gelöscht');
+  render();
+}
 /* Multiabschnitte, die Stellen aus diesem Abschnitt verknüpft haben */
 const usedIn = (id) => D.bookmarks.filter(x => x.id !== id && isMulti(x) && x.parts.some(pt => pt.ref === id));
 /* Fenster/Freihand: shape = {type:'rect', x,y,w,h} oder {type:'poly', pts:[[x,y],…]} (Anteile der Seite) */
