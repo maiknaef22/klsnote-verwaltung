@@ -114,6 +114,17 @@
   .vpage .guide { position:absolute; left:0; right:0; height:0; border-top:2px dashed var(--accent); pointer-events:none; }
   .vpage .guide.e { border-top-color:#b3261e; }
   .vbar button.active { box-shadow:0 0 0 3px #f2c14e; }
+  .vkind { display:inline-flex; gap:0; margin-right:6px; }
+  .vkind button { border-radius:0; padding:6px 10px; }
+  .vkind button:first-child { border-radius:8px 0 0 8px; } .vkind button:last-child { border-radius:0 8px 8px 0; }
+  .vkind button.on { background:#2f6b3a; color:#fff; }
+  .vmain.shaping .vpage { cursor:crosshair; }
+  .shp { position:absolute; z-index:2; pointer-events:none; box-sizing:border-box; border:3px solid var(--c); background:color-mix(in srgb, var(--c) 7%, transparent); }
+  .shp.poly { inset:0; border:0; background:none; }
+  .shp svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .shp polygon { fill:color-mix(in srgb, var(--c) 9%, transparent); stroke:var(--c); stroke-width:3; vector-effect:non-scaling-stroke; }
+  .shp.tmp { border-style:dashed; } .shp.tmp polygon { stroke-dasharray:6 4; } .shp circle { fill:var(--c); }
+  .shp.mp .mpl { position:absolute; left:4px; top:4px; background:#1d5a9a; color:#fff; font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
   .mpart { position:absolute; left:0; right:0; background:rgba(29,90,154,.13); border-left:5px solid #1d5a9a; pointer-events:none; z-index:2; }
   .mpart span { position:absolute; left:8px; top:4px; background:#1d5a9a; color:#fff; font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
   .vrotb { position:absolute; top:6px; right:6px; z-index:3; display:flex; gap:4px; opacity:0; transition:opacity .2s; }
@@ -1251,6 +1262,7 @@ function openBookmark(b, opts) {
         const obj = {
           id: b.id, title: $('#bt', m.el).value, docId: $('#bd', m.el).value,
           from: Number($('#bf', m.el).value), to: Number($('#bto', m.el).value), fromY, toY, parts: parts ? parts.slice() : null,
+          shape: parts ? null : shape,
           category: $('#bc', m.el).value, sort: $('#bs', m.el).value === '' ? null : Number($('#bs', m.el).value),
           groups, active: $('#ba', m.el).checked,
         };
@@ -1288,14 +1300,16 @@ function openBookmark(b, opts) {
     if (d && !b.id) groups = d.groups.slice(), $('#bg', m.el).textContent = gLabel(groups);
   };
   let fromY = b.fromY || 0, toY = b.toY == null ? 1 : b.toY;
+  let shape = !isMulti(b) && b.shape ? b.shape : null;   /* Fenster/Freihand bleibt, bis neu gewählt wird */
   const part = () => {
     const t = [];
+    if (shape) { $('#bpart', m.el).textContent = shape.type === 'rect' ? '▭ Fenster auf der Seite' : '✎ Freihand-Fläche auf der Seite'; return; }
     if (fromY > 0) t.push(`Start bei ${Math.round(fromY * 100)} % der Seite`);
     if (toY < 1) t.push(`Ende bei ${Math.round(toY * 100)} % der Seite`);
     $('#bpart', m.el).textContent = t.length ? '✂ ' + t.join(', ') : '';
   };
-  $('#bf', m.el).onchange = () => { fromY = 0; part(); if (Number($('#bto', m.el).value) < Number($('#bf', m.el).value)) $('#bto', m.el).value = $('#bf', m.el).value; };
-  $('#bto', m.el).onchange = () => { toY = 1; part(); };
+  $('#bf', m.el).onchange = () => { fromY = 0; shape = null; part(); if (Number($('#bto', m.el).value) < Number($('#bf', m.el).value)) $('#bto', m.el).value = $('#bf', m.el).value; };
+  $('#bto', m.el).onchange = () => { toY = 1; shape = null; part(); };
   part();
   let picked = !!b.id;
   const openViewer = async () => {
@@ -1305,7 +1319,7 @@ function openBookmark(b, opts) {
     if (!r) return;
     picked = true;
     $('#bf', m.el).value = r.from; $('#bto', m.el).value = r.to;
-    fromY = r.fromY; toY = r.toY; part();
+    fromY = r.fromY; toY = r.toY; shape = null; part();
     if (!$('#bt', m.el).value.trim()) $('#bt', m.el).focus();
   };
   $('#bview', m.el).onclick = openViewer;
@@ -1316,7 +1330,7 @@ function openBookmark(b, opts) {
   const renderParts = () => {
     if (parts && parts.length < 2) {                /* nur noch eine Stelle → normaler Abschnitt */
       const x = parts[0]; parts = null;
-      if (x) { if (x.docId) $('#bd', m.el).value = x.docId; $('#bf', m.el).value = x.from; $('#bto', m.el).value = x.to; fromY = x.fromY || 0; toY = x.toY == null ? 1 : x.toY; part(); }
+      if (x) { if (x.docId) $('#bd', m.el).value = x.docId; $('#bf', m.el).value = x.from; $('#bto', m.el).value = x.to; fromY = x.fromY || 0; toY = x.toY == null ? 1 : x.toY; shape = x.shape || null; part(); }
     }
     $('#brange', m.el).style.display = parts ? 'none' : '';
     $('#bd', m.el).closest('label').style.display = parts ? 'none' : '';
@@ -1324,7 +1338,7 @@ function openBookmark(b, opts) {
     $('#bplus', m.el).textContent = parts ? '＋ Weitere Stelle' : '＋ Weitere Stelle (Multiabschnitt)';
     $('#bparts', m.el).innerHTML = parts ? `<div style="font-weight:600;margin-bottom:6px">⧉ Multiabschnitt – ${parts.length} Stellen</div>` +
       parts.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)">
-        <span style="min-width:72px;color:var(--muted)">Stelle ${i + 1}</span><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(docShort(x.docId))}</span><b>S. ${pgRange(x)}</b>${x.ref ? `<span class="chip" style="font-size:12px" title="Verknüpft: ändert sich der Abschnitt „${esc(x.refTitle || '')}“, ändert sich diese Stelle mit">🔗 ${esc(x.refTitle || 'verknüpft')}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(cut(x))}</span>
+        <span style="min-width:72px;color:var(--muted)">Stelle ${i + 1}</span><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(docShort(x.docId))}</span><b>${shapeIco(x)}S. ${pgRange(x)}</b>${x.ref ? `<span class="chip" style="font-size:12px" title="Verknüpft: ändert sich der Abschnitt „${esc(x.refTitle || '')}“, ändert sich diese Stelle mit">🔗 ${esc(x.refTitle || 'verknüpft')}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(cut(x))}</span>
         <span class="grow" style="flex:1"></span>
         ${i ? `<button type="button" class="ico" data-pu="${i}" title="Nach oben">↑</button>` : ''}
         <button type="button" class="ico" data-pe="${i}" title="Im PDF neu auswählen">📖</button>
@@ -1343,7 +1357,7 @@ function openBookmark(b, opts) {
     }
     const r = await pickPart(null, $('#bpd', m.el).value || $('#bd', m.el).value);
     if (!r) return;
-    if (!parts) parts = [{ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }];
+    if (!parts) parts = [Object.assign({ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }, shape ? { shape } : {})];
     parts.push(r);
     renderParts();
   };
@@ -1353,7 +1367,7 @@ function openBookmark(b, opts) {
     if (!x) return;
     if (!parts) {
       if (!$('#bd', m.el).value) return toast('Zuerst ein Dokument und die erste Stelle wählen.', true);
-      parts = [{ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }];
+      parts = [Object.assign({ docId: $('#bd', m.el).value, from: Number($('#bf', m.el).value), fromY, to: Number($('#bto', m.el).value), toY }, shape ? { shape } : {})];
     }
     bmParts(x).forEach((pt, k) => parts.push(linkPart(x, pt, k)));
     if (!$('#bt', m.el).value.trim()) $('#bt', m.el).focus();
@@ -1392,10 +1406,25 @@ const multiState = { parts: [], fill: null };
 let bsel = [];                          /* angekreuzte Lesezeichen (Verknüpfen zu Multiabschnitt) */
 /* Stelle, die mit einem vorhandenen Abschnitt verknüpft bleibt: ändert sich der Ursprung, ändert sich die Stelle mit */
 const linkPart = (b, pt, k) => Object.assign({ docId: partDoc(b, pt), from: pt.from, fromY: pt.fromY || 0, to: pt.to, toY: pt.toY == null ? 1 : pt.toY,
-  ref: b.id, refTitle: b.title }, isMulti(b) ? { refk: k } : {});
+  ref: b.id, refTitle: b.title }, pt.shape ? { shape: pt.shape } : {}, isMulti(b) ? { refk: k } : {});
 /* Multiabschnitte, die Stellen aus diesem Abschnitt verknüpft haben */
 const usedIn = (id) => D.bookmarks.filter(x => x.id !== id && isMulti(x) && x.parts.some(pt => pt.ref === id));
-const pgTxt = (b) => (isMulti(b) ? b.parts.length + ' Stellen · S. ' : 'S. ') + bmParts(b).map(pgRange).join(', ');
+/* Fenster/Freihand: shape = {type:'rect', x,y,w,h} oder {type:'poly', pts:[[x,y],…]} (Anteile der Seite) */
+const shapeIco = (b) => (b && b.shape ? (b.shape.type === 'rect' ? '▭ ' : '✎ ') : '');
+const shapeBox = (sh) => {
+  if (sh.type === 'rect') return { x: sh.x, y: sh.y, w: sh.w, h: sh.h };
+  const xs = sh.pts.map(q => q[0]), ys = sh.pts.map(q => q[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+};
+/** HTML einer Form auf einer ganzen Seite (Prozent) */
+function shapeHtml(sh, cls, color, extra) {
+  const st = `--c:${color || '#c62828'}`;
+  if (sh.type === 'rect') return `<div class="shp ${cls}" style="${st};left:${sh.x * 100}%;top:${sh.y * 100}%;width:${sh.w * 100}%;height:${sh.h * 100}%">${extra || ''}</div>`;
+  return `<div class="shp poly ${cls}" style="${st}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${sh.pts.map(q => q[0] * 100 + ',' + q[1] * 100).join(' ')}"/>` +
+    (cls.includes('tmp') ? sh.pts.map(q => `<circle cx="${q[0] * 100}" cy="${q[1] * 100}" r="0.8"/>`).join('') : '') + `</svg>${extra || ''}</div>`;
+}
+const pgTxt = (b) => (isMulti(b) ? b.parts.length + ' Stellen · S. ' : shapeIco(b) + 'S. ') + bmParts(b).map(p => (isMulti(b) ? shapeIco(p) : '') + pgRange(p)).join(', ');
 /** Abschnitte eines Dokuments mit Farbe: einfache nach Seite, Multiabschnitte am Schluss */
 function docSecList(list) {
   return list.slice().sort((a, b) => (isMulti(a) ? 1 : 0) - (isMulti(b) ? 1 : 0) ||
@@ -1423,6 +1452,11 @@ function docSections(list, docId) {
 /** HTML der farbigen Rahmen für eine Seite */
 function secBoxes(secs, p, clickable) {
   return secs.filter(b => p >= b.from && p <= b.to).map(b => {
+    if (b.shape) {                                  /* Fenster/Freihand einrahmen */
+      const bx = shapeBox(b.shape);
+      return shapeHtml(b.shape, 'sec', b.color) +
+        `<span class="seclabel" data-sec="${esc(b.id)}" style="background:${b.color};left:${bx.x * 100}%;top:calc(${bx.y * 100}% - 22px)" ${clickable ? '' : 'data-noclick="1"'}>${shapeIco(b)}${esc(b.title)} · S. ${b.from}</span>`;
+    }
     const t = p === b.from ? (b.fromY || 0) : 0, e = p === b.to ? (b.toY == null ? 1 : b.toY) : 1;
     const ins = 4 + b.level * 7;
     return `<div class="secbox" style="top:${t * 100}%;height:${(e - t) * 100}%;left:${ins}px;right:${ins}px;border-color:${b.color};` +
@@ -1484,9 +1518,11 @@ function previewSection(bm) {
       main.appendChild(h);
     }
     for (let p = from; p <= to; p++) {
-      const y0 = p === from ? fromY : 0, y1 = p === to ? toY : 1;
+      let y0 = p === from ? fromY : 0, y1 = p === to ? toY : 1, x0 = 0, x1 = 1;
+      const shp = sg.shape || (segs.length === 1 && sec.shape) || null;
+      if (shp) { const bx = shapeBox(shp); x0 = Math.max(0, bx.x - 0.01); x1 = Math.min(1, bx.x + bx.w + 0.01); y0 = Math.max(0, bx.y - 0.01); y1 = Math.min(1, bx.y + bx.h + 0.01); }
       const lab = document.createElement('div');
-      lab.className = 'plab'; lab.textContent = 'Seite ' + p + (y0 > 0 || y1 < 1 ? ' (Ausschnitt)' : '');
+      lab.className = 'plab'; lab.textContent = 'Seite ' + p + (shp ? (shp.type === 'rect' ? ' (Fenster)' : ' (Freihand)') : y0 > 0 || y1 < 1 ? ' (Ausschnitt)' : '');
       const box = document.createElement('div');
       box.className = 'vpage pcrop';
       box.style.width = w + 'px';
@@ -1495,12 +1531,14 @@ function previewSection(bm) {
       main.appendChild(lab); main.appendChild(box);
       const page = await pdfS.getPage(p);
       const v1 = page.getViewport({ scale: 1 });
-      const fullH = Math.round(w * v1.height / v1.width);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const vp = page.getViewport({ scale: w / v1.width * dpr });
+      const W = w / (x1 - x0);                       /* Fenster/Freihand: Ausschnitt füllt die Breite */
+      const fullH = Math.round(W * v1.height / v1.width);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, 9000 / W);
+      const vp = page.getViewport({ scale: W / v1.width * dpr });
       const c = document.createElement('canvas');
       c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-      c.style.cssText = `width:${w}px;height:${fullH}px;margin-top:${-Math.round(y0 * fullH)}px`;
+      c.style.cssText = `width:${W}px;height:${fullH}px;margin-top:${-Math.round(y0 * fullH)}px;margin-left:${-Math.round(x0 * W)}px` +
+        (shp && shp.type === 'poly' ? `;clip-path:polygon(${shp.pts.map(q => q[0] * 100 + '% ' + q[1] * 100 + '%').join(',')})` : '');
       box.style.height = Math.round(fullH * (y1 - y0)) + 'px';
       box.appendChild(c);
       page.render({ canvasContext: c.getContext('2d'), viewport: vp });
@@ -1614,6 +1652,12 @@ function pickRange(docId, sel, ownBmId, opts) {
         ${ro ? `<span id="vrotbar" class="hidden"><b id="vrotn"></b>
           <button data-a="rotsave" title="Die gedrehten Seiten im PDF in Google Drive speichern">💾 Drehung speichern</button>
           <button class="sec" data-a="rotreset">Verwerfen</button></span>` : ''}
+        ${ro ? `<span class="vkind" title="Wie wird der neue Abschnitt markiert?">
+          <button class="sec on" data-a="kind:line" title="Von – bis (Start/Ende, auch über mehrere Seiten)">▬ Linie</button>
+          <button class="sec" data-a="kind:rect" title="Rechteck über die Stelle ziehen">▭ Fenster</button>
+          <button class="sec" data-a="kind:poly" title="Punkte rund um die Stelle anklicken">✎ Freihand</button></span>
+          <button data-a="polyundo" id="vpu" class="sec hidden">↶ Punkt zurück</button>
+          <button data-a="polyok" id="vpo" class="hidden" disabled>Fertig ✓</button>` : ''}
         <button data-a="start" id="vbs" title="Danach auf die Stelle im PDF klicken (Taste S = Seitenanfang)">⇤ Start setzen</button>
         <button data-a="end" id="vbe" title="Danach auf die Stelle im PDF klicken (Taste E = Seitenende)">Ende setzen ⇥</button>
         ${ro ? '<button data-a="save" id="vsave" class="hidden">💾 Abschnitt speichern …</button>' : ''}
@@ -1637,6 +1681,7 @@ function pickRange(docId, sel, ownBmId, opts) {
     let pdf = null, loading = null, n = 0, cur = 1, zoom = 1, obs = null, tobs = null, ratio = 1.414, mode = null;
     let A = !ro && sel && sel.from ? { p: sel.from, y: sel.fromY || 0 } : null;
     let lastSaved = null;                 /* zuletzt im Viewer gespeicherter Abschnitt */
+    let kind = 'line', pts = [], ptsPage = 0, rdrag = null;   /* Art: Linie / Fenster / Freihand */
     const MS = multiState;                /* gesammelte Stellen für einen Multiabschnitt (auch aus anderen Dokumenten) */
     const partLbl = (x, always) => (always || x.docId !== docId ? '«' + docShort(x.docId) + '» ' : '') + 'S. ' + pgRange(x);
     const rot = {};                       /* noch nicht gespeicherte Drehungen pro Seite (90/180/270) */
@@ -1658,7 +1703,9 @@ function pickRange(docId, sel, ownBmId, opts) {
       q('#vbs').classList.toggle('active', mode === 'start');
       q('#vbe').classList.toggle('active', mode === 'end');
       main.classList.toggle('picking', !!mode);
-      const hint = mode ? `<b style="color:var(--warn)">Jetzt auf die Stelle im PDF klicken, wo der Abschnitt ${mode === 'start' ? 'beginnt' : 'endet'}.</b> (Esc = abbrechen)` : '';
+      const hint = kind === 'rect' && ro ? '<b style="color:var(--warn)">▭ Fenster: mit der Maus ein Rechteck über die Stelle ziehen.</b>'
+        : kind === 'poly' && ro ? `<b style="color:var(--warn)">✎ Freihand: ${pts.length ? pts.length + ' Punkt' + (pts.length > 1 ? 'e' : '') + ' auf Seite ' + ptsPage + ' – weiter rundherum klicken, dann „Fertig ✓“.' : 'Punkte rund um die Stelle anklicken (alle auf einer Seite), dann „Fertig ✓“.'}</b>`
+        : mode ? `<b style="color:var(--warn)">Jetzt auf die Stelle im PDF klicken, wo der Abschnitt ${mode === 'start' ? 'beginnt' : 'endet'}.</b> (Esc = abbrechen)` : '';
       const txt = A && B ? `${ro ? 'Neuer Abschnitt' : 'Auszug'}: <b>${pos(A)} bis ${pos(B, true)}</b>`
         : A ? `Start: <b>${pos(A)}</b> – jetzt „Ende setzen“`
         : ro && MS.parts.length ? `<b style="color:#1d5a9a">⧉ Multiabschnitt: ${MS.parts.length} Stelle${MS.parts.length > 1 ? 'n' : ''} gesammelt (${MS.parts.map(partLbl).join(', ')}).</b> Jetzt die nächste Stelle markieren – auch in einem anderen Dokument (oben „📄 Dokument wechseln“). <button class="chip" data-a="multidrop">✕ verwerfen</button>`
@@ -1666,13 +1713,20 @@ function pickRange(docId, sel, ownBmId, opts) {
         : ro ? `<b>${secs.length} Abschnitt${secs.length === 1 ? '' : 'e'}</b>`
         : A ? `Start: <b>${pos(A)}</b> – jetzt „Ende setzen“`
         : 'Mit „Start setzen“ und „Ende setzen“ den Abschnitt markieren – auch mitten auf einer Seite.';
-      const lead = ro && (lastSaved || MS.parts.length) && !A && !B ? txt : (hint || txt);   /* nach dem Speichern: Bestätigung + Knopf zeigen */
+      const lead = ro && kind === 'line' && (lastSaved || MS.parts.length) && !A && !B ? txt : (hint || txt);   /* nach dem Speichern: Bestätigung + Knopf zeigen */
       q('#vinfo').innerHTML = lead + (others.length
         ? ' <span style="color:var(--muted);margin-left:10px">' + (ro ? '' : 'Bestehende:') + '</span> ' +
           others.map(o => `<button class="chip sc" style="border-color:${o.color};color:${o.color}" data-go="${o.from}" data-gy="${o.fromY || 0}">${esc(o.title)} · S. ${o.from}${o.to > o.from ? '–' + o.to : ''}</button>`).join(' ')
         : '');
       q('#vok').disabled = !(A && B);
-      if (ro) q('#vsave').classList.toggle('hidden', !(A && B));
+      if (ro) {
+        q('#vsave').classList.toggle('hidden', !(A && B) || kind !== 'line');
+        q('#vbs').classList.toggle('hidden', kind !== 'line'); q('#vbe').classList.toggle('hidden', kind !== 'line');
+        q('#vpu').classList.toggle('hidden', !(kind === 'poly' && pts.length)); q('#vpo').classList.toggle('hidden', kind !== 'poly');
+        q('#vpo').disabled = pts.length < 3;
+        ov.querySelectorAll('.vkind [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'kind:' + kind));
+        main.classList.toggle('shaping', kind !== 'line');
+      }
       main.querySelectorAll('.vpage').forEach(pg => {
         const p = Number(pg.dataset.p);
         const sh = pg.querySelector('.shade'), ms = pg.querySelector('.mk.s'), me = pg.querySelector('.mk.e');
@@ -1681,8 +1735,10 @@ function pickRange(docId, sel, ownBmId, opts) {
           sh.style.display = ''; sh.style.top = t * 100 + '%'; sh.style.height = Math.max(0, b - t) * 100 + '%';
         } else sh.style.display = 'none';
         pg.querySelectorAll('.mpart').forEach(x => x.remove());
+        pg.querySelectorAll('.shp.mp').forEach(x => x.remove());
         MS.parts.forEach((x, k) => {
           if (x.docId !== docId || p < x.from || p > x.to) return;
+          if (x.shape) { pg.insertAdjacentHTML('beforeend', shapeHtml(x.shape, 'mp', '#1d5a9a', `<span class="mpl">⧉ Stelle ${k + 1}</span>`)); return; }
           const t = p === x.from ? (x.fromY || 0) : 0, b2 = p === x.to ? (x.toY == null ? 1 : x.toY) : 1;
           pg.insertAdjacentHTML('beforeend', `<div class="mpart" style="top:${t * 100}%;height:${(b2 - t) * 100}%">${p === x.from ? `<span>⧉ Stelle ${k + 1}</span>` : ''}</div>`);
         });
@@ -1763,23 +1819,23 @@ function pickRange(docId, sel, ownBmId, opts) {
       secs = docSections(D.bookmarks.filter(x => bmDocIds(x).includes(docId)), docId);
       others = secs.filter(x => x.id !== ownBmId);
       main.querySelectorAll('.vpage').forEach(pg => {
-        pg.querySelectorAll('.secbox').forEach(x => x.remove());
+        pg.querySelectorAll('.secbox, .shp.sec, :scope > .seclabel').forEach(x => x.remove());
         pg.querySelector('.pno').insertAdjacentHTML('beforebegin', secBoxes(others, Number(pg.dataset.p), true));
       });
     };
     /* Popup: Angaben zum neuen Abschnitt, speichern, im Viewer weiter */
     let saving = false;
-    const quickSave = () => {
-      if (!ro || !A || !B || saving) return;
+    const quickSave = (shapePart) => {
+      if (!ro || saving || (!shapePart && (!A || !B))) return;
       saving = true;
       const cats = uniq(D.bookmarks.map(x => x.category).concat('Lesezeichen'));
       const prev = lastSaved || {};
       let groups = (prev.groups || (d ? d.groups : ['alle'])).slice();
-      const curPart = { docId, from: A.p, fromY: A.y, to: B.p, toY: B.y };
+      const curPart = shapePart || { docId, from: A.p, fromY: A.y, to: B.p, toY: B.y };
       const all = MS.parts.concat([curPart]);
       const m = modal(all.length > 1 ? `Neuer Multiabschnitt (${all.length} Stellen)` : 'Neuer Abschnitt', `
         ${all.length > 1 ? `<div style="margin:0 0 12px">${all.map((x, k) => `<div style="padding:2px 0;color:var(--muted)">⧉ Stelle ${k + 1}: <b style="color:#1d2733">${esc(partLbl(x, true))}</b>${k === all.length - 1 ? ' (neu)' : ''}</div>`).join('')}</div>`
-          : `<p style="margin:0 0 12px;color:var(--muted)">${esc(d ? d.title : '')} · <b>${pos(A)} bis ${pos(B, true)}</b></p>`}
+          : `<p style="margin:0 0 12px;color:var(--muted)">${esc(d ? d.title : '')} · <b>${shapePart ? shapeIco(shapePart) + (shapePart.shape.type === 'rect' ? 'Fenster' : 'Freihand') + ' auf Seite ' + shapePart.from : pos(A) + ' bis ' + pos(B, true)}</b></p>`}
         <label>Titel<input id="qt" placeholder="z. B. Ölwechsel Motor" autocomplete="off"></label>
         <div class="row2">
           <label>Kategorie<input id="qc" list="qcats" value="${esc(prev.category || 'Lesezeichen')}"></label>
@@ -1794,7 +1850,7 @@ function pickRange(docId, sel, ownBmId, opts) {
             MS.fill = { t: $('#qt', m.el).value, c: $('#qc', m.el).value, s: $('#qs', m.el).value, a: $('#qa', m.el).checked, g: groups };
             MS.parts.push(curPart);
             close(); saving = false;
-            A = null; B = null; mode = 'start'; lastSaved = null;
+            A = null; B = null; pts = []; ptsPage = 0; tmpClear(); mode = kind === 'line' ? 'start' : null; lastSaved = null;
             marks();
           } },
         { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
@@ -1802,6 +1858,7 @@ function pickRange(docId, sel, ownBmId, opts) {
             if (!title) { toast('Bitte einen Titel eingeben.', true); $('#qt', m.el).focus(); throw new Error('kein Titel'); }
             const before = new Set(D.bookmarks.map(x => x.id));
             const obj = { id: '', title, docId: all[0].docId, from: all[0].from, fromY: all[0].fromY, to: all[0].to, toY: all[0].toY, parts: all.length > 1 ? all : null,
+              shape: all.length === 1 ? all[0].shape || null : null,
               category: $('#qc', m.el).value.trim() || 'Lesezeichen', sort: $('#qs', m.el).value === '' ? null : Number($('#qs', m.el).value),
               groups, active: $('#qa', m.el).checked };
             D = await api('adminSaveBookmark', obj);
@@ -1812,8 +1869,8 @@ function pickRange(docId, sel, ownBmId, opts) {
             MS.parts.length = 0; MS.fill = null;
             viewPos[docId] = { p: endP.to, y: Math.max(0, (endP.toY == null ? 1 : endP.toY) - 0.08) };
             refreshBoxes();
-            A = null; B = null;
-            mode = 'start';                         /* gleich weiter: nächster Klick setzt den Start */
+            A = null; B = null; pts = []; ptsPage = 0; tmpClear();
+            mode = kind === 'line' ? 'start' : null;   /* gleich weiter: nächster Klick setzt den Start */
             marks();
             goTo(endP.to, Math.max(0, (endP.toY == null ? 1 : endP.toY) - 0.1));
             savedAnim('Gespeichert', (all.length > 1 ? '⧉ ' : '') + title);
@@ -1897,7 +1954,45 @@ function pickRange(docId, sel, ownBmId, opts) {
       g.style.display = ''; g.style.top = yAt(e, pg) * 100 + '%';
       g.className = 'guide ' + (mode === 'start' ? 's' : 'e');
     });
+    /* ---------- Fenster ziehen / Freihand-Punkte */
+    const fracAt = (e, pg) => { const r = pg.getBoundingClientRect(); return [Math.max(0, Math.min(1, Math.round((e.clientX - r.left) / r.width * 10000) / 10000)), Math.max(0, Math.min(1, Math.round((e.clientY - r.top) / r.height * 10000) / 10000))]; };
+    const tmpClear = () => main.querySelectorAll('.shp.tmp').forEach(x => x.remove());
+    const shapePartOf = (p, sh) => { const bx = shapeBox(sh); return { docId, from: p, to: p, fromY: bx.y, toY: Math.min(1, bx.y + bx.h), shape: sh }; };
+    const drawPts = () => {
+      tmpClear();
+      const pg = pageEl(ptsPage);
+      if (pg && pts.length) pg.insertAdjacentHTML('beforeend', shapeHtml({ type: 'poly', pts: pts.length > 2 ? pts : pts.concat([pts[pts.length - 1]]) }, 'tmp'));
+    };
+    main.addEventListener('mousedown', (e) => {
+      if (!ro || kind !== 'rect' || e.button !== 0 || e.target.closest('.vrotb, .seclabel')) return;
+      const pg = e.target.closest('.vpage'); if (!pg) return;
+      e.preventDefault();
+      rdrag = { pg, a: fracAt(e, pg) };
+    });
+    window.addEventListener('mousemove', function rmv(e) {
+      if (!ov.isConnected) return window.removeEventListener('mousemove', rmv);
+      if (!rdrag) return;
+      const b = fracAt(e, rdrag.pg), a = rdrag.a;
+      rdrag.sh = { type: 'rect', x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+      tmpClear(); rdrag.pg.insertAdjacentHTML('beforeend', shapeHtml(rdrag.sh, 'tmp'));
+    });
+    window.addEventListener('mouseup', function rup() {
+      if (!ov.isConnected) return window.removeEventListener('mouseup', rup);
+      if (!rdrag) return;
+      const r = rdrag; rdrag = null;
+      if (!r.sh || r.sh.w < 0.02 || r.sh.h < 0.01) { tmpClear(); return; }
+      setTimeout(() => quickSave(shapePartOf(Number(r.pg.dataset.p), r.sh)), 50);
+    });
+    const polyAdd = (e, pg) => {
+      const p = Number(pg.dataset.p);
+      if (ptsPage && p !== ptsPage) return toast('Alle Punkte auf derselben Seite setzen.', true);
+      ptsPage = p; pts.push(fracAt(e, pg)); drawPts(); marks();
+    };
+    const polyDone = () => { if (pts.length >= 3) quickSave(shapePartOf(ptsPage, { type: 'poly', pts: pts.slice() })); };
+
     main.addEventListener('click', (e) => {
+      if (ro && kind === 'poly' && !e.target.closest('.vrotb, .seclabel')) { const pg = e.target.closest('.vpage'); if (pg) polyAdd(e, pg); return; }
+      if (ro && kind === 'rect') return;
       if (!mode || e.target.closest('.vrotb')) return;
       const pg = e.target.closest('.vpage'); if (!pg) return;
       const at = { p: Number(pg.dataset.p), y: yAt(e, pg) };
@@ -1950,6 +2045,9 @@ function pickRange(docId, sel, ownBmId, opts) {
         finish(null); if (ro) refreshAll();
       }
       if (x === 'save') quickSave();
+      if (x.startsWith('kind:')) { kind = x.slice(5); A = null; B = null; pts = []; ptsPage = 0; tmpClear(); mode = kind === 'line' ? 'start' : null; marks(); }
+      if (x === 'polyundo') { pts.pop(); if (!pts.length) ptsPage = 0; drawPts(); marks(); }
+      if (x === 'polyok') polyDone();
       if (x === 'multidrop') { MS.parts.length = 0; MS.fill = null; marks(); }
       if (x === 'startafter' && lastSaved) {
         A = lastSaved.toY == null || lastSaved.toY >= 0.97 ? (lastSaved.to < n ? { p: lastSaved.to + 1, y: 0 } : { p: lastSaved.to, y: 1 }) : { p: lastSaved.to, y: lastSaved.toY };
