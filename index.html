@@ -222,6 +222,23 @@
 
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#253225; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:90vw; z-index:100; }
   #toast.on { opacity:1; } #toast.bad { background:var(--err); }
+  /* Suche im Dokument und Inhaltsverzeichnis (Viewer) */
+  .vfind { display: inline-flex; align-items: center; gap: 3px; }
+  .vfind input { width: 190px; padding: 5px 8px; text-align: left; }
+  .vfind button { padding: 4px 8px; }
+  #vfn { font-size: 12.5px; color: var(--muted); min-width: 60px; }
+  #vfn.none { color: var(--warn); }
+  .vhit { position: absolute; background: rgba(255, 213, 0, .45); outline: 1px solid rgba(200, 150, 0, .6); border-radius: 2px; pointer-events: none; z-index: 3; mix-blend-mode: multiply; }
+  .vhit.on { background: rgba(255, 120, 0, .55); outline: 2px solid #d35400; }
+  .vtoc { width: 260px; overflow: auto; border-right: 1px solid var(--line); padding: 6px; background: #fbfcfa; flex-shrink: 0; }
+  .vtoch { font-weight: 600; margin: 2px 4px 8px; } .vtoch small { color: var(--muted); font-weight: 400; }
+  .vtoci { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 6px; cursor: pointer; color: inherit; font: inherit; font-size: 13.5px; }
+  .vtoci:hover { background: #eef3ec; } .vtoci.on { background: #dcefd6; }
+  .vtoci span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .vtoci b { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .vtoci.l0 { font-weight: 600; } .vtoci.l1 { padding-left: 18px; } .vtoci.l2 { padding-left: 30px; font-size: 13px; } .vtoci.l3 { padding-left: 42px; font-size: 12.5px; }
+  .vtoci:disabled { opacity: .5; cursor: default; }
+  #vtocb.on { background: var(--accent); color: #fff; }
   /* Ladebildschirm */
 .klsload { position: fixed; inset: 0; z-index: 2000; background: rgba(20,28,20,.45); display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
 .klsload.hidden { display: none; }
@@ -1521,7 +1538,7 @@ function openBookmark(b, opts) {
     $('#bplus', m.el).textContent = parts ? '＋ Weitere Stelle' : '＋ Weitere Stelle (Multiabschnitt)';
     $('#bparts', m.el).innerHTML = parts ? `<div style="font-weight:600;margin-bottom:6px">⧉ Multiabschnitt – ${parts.length} Stellen</div>` +
       parts.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)">
-        <span style="min-width:72px;color:var(--muted)">Stelle ${i + 1}</span><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(docShort(x.docId))}</span><b>${shapeIco(x)}S. ${pgRange(x)}</b>${x.ref ? `<span class="chip" style="font-size:12px" title="Verknüpft: ändert sich der Abschnitt „${esc(x.refTitle || '')}“, ändert sich diese Stelle mit">🔗 ${esc(x.refTitle || 'verknüpft')}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(cut(x))}</span>
+        <span style="min-width:72px;color:var(--muted)">Stelle ${i + 1}</span><input class="plabel" data-pl="${i}" value="${esc(x.label || '')}" maxlength="80" placeholder="Beschriftung (optional)" style="width:190px;padding:4px 8px"><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(docShort(x.docId))}</span><b>${shapeIco(x)}S. ${pgRange(x)}</b>${x.ref ? `<span class="chip" style="font-size:12px" title="Verknüpft: ändert sich der Abschnitt „${esc(x.refTitle || '')}“, ändert sich diese Stelle mit">🔗 ${esc(x.refTitle || 'verknüpft')}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(cut(x))}</span>
         <span class="grow" style="flex:1"></span>
         ${i ? `<button type="button" class="ico" data-pu="${i}" title="Nach oben">↑</button>` : ''}
         <button type="button" class="ico" data-pe="${i}" title="Im PDF neu auswählen">📖</button>
@@ -1557,6 +1574,10 @@ function openBookmark(b, opts) {
     renderParts();
     toast(`„${x.title}“ angehängt`);
   };
+  $('#bparts', m.el).oninput = (e) => {           /* Beschriftung einer Stelle */
+    const t = e.target.closest('[data-pl]');
+    if (t && parts) parts[Number(t.dataset.pl)].label = t.value.slice(0, 80);
+  };
   $('#bparts', m.el).onclick = async (e) => {
     const x = e.target.closest('[data-px]'), ed = e.target.closest('[data-pe]'), up = e.target.closest('[data-pu]');
     if (x) { parts.splice(Number(x.dataset.px), 1); renderParts(); }
@@ -1564,7 +1585,7 @@ function openBookmark(b, opts) {
     if (ed) {
       const i = Number(ed.dataset.pe); const wasRef = parts[i].ref;
       const r = await pickPart(parts[i], parts[i].docId);
-      if (r) { parts[i] = r; renderParts(); if (wasRef) toast('Neu gewählt – diese Stelle ist nicht mehr mit dem ursprünglichen Abschnitt verknüpft.'); }
+      if (r) { if (parts[i].label) r.label = parts[i].label; parts[i] = r; renderParts(); if (wasRef) toast('Neu gewählt – diese Stelle ist nicht mehr mit dem ursprünglichen Abschnitt verknüpft.'); }
     }
   };
   renderParts();
@@ -1633,7 +1654,7 @@ function docSections(list, docId) {
     if (!isMulti(b)) return out.push(Object.assign(b, { level: 0 }));
     b.parts.forEach((pt, k) => {
       if (docId && partDoc(b, pt) !== docId) return;      /* nur Stellen aus diesem Dokument einrahmen */
-      out.push(Object.assign({}, b, pt, { docId: partDoc(b, pt), title: `⧉ ${b.title} (${k + 1}/${b.parts.length})`, multiOf: b, level: 0 }));
+      out.push(Object.assign({}, b, pt, { docId: partDoc(b, pt), title: `⧉ ${b.title} (${k + 1}/${b.parts.length}${pt.label ? ': ' + pt.label : ''})`, multiOf: b, level: 0 }));
     });
   });
   out.sort((a, b) => a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'));
@@ -1708,7 +1729,7 @@ function previewSection(bm) {
     if (segs.length > 1) {
       const h = document.createElement('div');
       h.className = 'plab'; h.style.cssText = `font-weight:700;color:${sec.color};margin-top:${k ? 18 : 0}px`;
-      h.textContent = `⧉ Stelle ${k + 1} von ${segs.length} · ${crossDoc(sec) ? docShort(partDoc(sec, sg)) + ' · ' : ''}S. ${pgRange(sg)}`;
+      h.textContent = `⧉ Stelle ${k + 1} von ${segs.length} · ${sg.label ? sg.label + ' · ' : ''}${crossDoc(sec) ? docShort(partDoc(sec, sg)) + ' · ' : ''}S. ${pgRange(sg)}`;
       main.appendChild(h);
     }
     for (let p = from; p <= to; p++) {
@@ -1823,6 +1844,157 @@ async function pdfBytes(id) {
 
 /** Öffnet das PDF zum Durchscrollen; Start und Ende können irgendwo auf einer Seite liegen.
  *  sel = {from, fromY, to, toY} oder null. Rückgabe gleiches Format oder null (abgebrochen). */
+/* ---- Suche im Dokument und Inhaltsverzeichnis (für die Viewer) */
+const DocNav = (() => {
+  const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  async function text(pdf, lib, p) {
+    pdf._kn = pdf._kn || {};
+    if (pdf._kn[p]) return pdf._kn[p];
+    const page = await pdf.getPage(p);
+    const vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    let full = '';
+    const items = [];
+    for (const it of tc.items) {
+      const t = norm(it.str);
+      if (!t) continue;
+      const tx = lib.Util.transform(vp.transform, it.transform);
+      const fh = Math.hypot(tx[2], tx[3]) || 10;
+      items.push({ s0: full.length, s1: full.length + t.length, raw: String(it.str).replace(/\s+/g, ' ').trim(),
+        x: tx[4] / vp.width, y: (tx[5] - fh) / vp.height, w: Math.max(0.002, it.width / vp.width), h: (fh * 1.25) / vp.height });
+      full += t + ' ';
+    }
+    return (pdf._kn[p] = { full, items });
+  }
+  function rects(t, s, e) {
+    const out = [];
+    for (const it of t.items) {
+      if (it.s1 <= s || it.s0 >= e) continue;
+      const len = it.s1 - it.s0 || 1;
+      const a = Math.max(0, s - it.s0) / len, b = Math.min(len, e - it.s0) / len;
+      out.push({ x: it.x + it.w * a, y: it.y, w: Math.max(0.006, it.w * (b - a)), h: it.h });
+    }
+    return out;
+  }
+  /* alle Treffer eines Suchbegriffs: [{ p, y, rects }] */
+  async function search(pdf, lib, term, onProg) {
+    const q = norm(term);
+    const hits = [];
+    if (q.length < 2) return hits;
+    for (let p = 1; p <= pdf.numPages; p++) {
+      if (onProg && p % 5 === 0) onProg(p, pdf.numPages);
+      const t = await text(pdf, lib, p);
+      for (let k = t.full.indexOf(q); k >= 0 && hits.length < 999; k = t.full.indexOf(q, k + q.length)) {
+        const r = rects(t, k, k + q.length);
+        if (r.length) hits.push({ p, y: r[0].y, rects: r });
+      }
+    }
+    return hits;
+  }
+  /* eingebautes Inhaltsverzeichnis (Lesezeichen des PDFs) */
+  async function outline(pdf) {
+    let ol = null;
+    try { ol = await pdf.getOutline(); } catch (e) { ol = null; }
+    if (!ol || !ol.length) return [];
+    const out = [];
+    const walk = async (arr, lvl) => {
+      for (const o of arr) {
+        if (out.length >= 600) return;
+        let p = null, y = 0;
+        try {
+          let dest = o.dest;
+          if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+          if (Array.isArray(dest) && dest[0] != null) {
+            p = typeof dest[0] === 'object' ? (await pdf.getPageIndex(dest[0])) + 1 : Number(dest[0]) + 1;
+            if (dest[1] && dest[1].name === 'XYZ' && dest[3] != null) {
+              const v = (await pdf.getPage(p)).view;
+              y = Math.min(1, Math.max(0, 1 - (dest[3] - v[1]) / ((v[3] - v[1]) || 1)));
+            }
+          }
+        } catch (e) { p = null; }
+        out.push({ title: String(o.title || '').trim(), lvl, p, y });
+        if (o.items && o.items.length && lvl < 4) await walk(o.items, lvl + 1);
+      }
+    };
+    await walk(ol, 0);
+    return out.filter(x => x.title);
+  }
+  /* Zeilen einer Seite (Textteile mit gleicher Höhe zusammengefasst) */
+  function lines(t) {
+    const its = t.items.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+    const out = [];
+    for (const it of its) {
+      const l = out.length ? out[out.length - 1] : null;
+      if (l && Math.abs(l.y - it.y) < Math.max(0.004, it.h * 0.35)) { l.parts.push(it); l.x1 = Math.max(l.x1, it.x + it.w); }
+      else out.push({ y: it.y, x0: it.x, x1: it.x + it.w, parts: [it] });
+    }
+    out.forEach(l => { l.parts.sort((a, b) => a.x - b.x); l.text = l.parts.map(x => x.raw).join(' ').replace(/\s+/g, ' ').trim(); l.x0 = l.parts[0].x; });
+    return out;
+  }
+  /* Inhaltsverzeichnis aus dem Text der ersten Seiten herauslesen (Titel ..... 12) */
+  async function fromText(pdf, lib) {
+    const n = pdf.numPages;
+    const ENTRY = /^(.{3,160}?)[\s.·…_\-–]*\s(\d{1,4})$/;
+    const parse = (t) => lines(t).map(l => {
+      const m = ENTRY.exec(l.text.replace(/\s*\.{2,}\s*/g, ' … ').replace(/(…\s*)+/g, '… '));
+      if (!m) return null;
+      const title = m[1].replace(/[\s.·…_\-–]+$/, '').trim();
+      const num = Number(m[2]);
+      if (!/[A-Za-zÄÖÜäöü]/.test(title) || num < 1 || num > n + 60) return null;
+      return { title, printed: num, x0: l.x0 };
+    }).filter(Boolean);
+    let start = 0;
+    for (let p = 1; p <= Math.min(15, n); p++) {
+      const t = await text(pdf, lib, p);
+      if (/inhaltsverzeichnis|inhalt\b|table of contents|contents|sommaire|indice/.test(t.full) && parse(t).length >= 3) { start = p; break; }
+    }
+    if (!start) return null;
+    let entries = [];
+    for (let p = start; p <= Math.min(start + 4, n); p++) {
+      const e = parse(await text(pdf, lib, p));
+      if (p > start && e.length < 3) break;
+      entries = entries.concat(e.map(x => Object.assign(x, { tocPage: p })));
+    }
+    if (entries.length < 3) return null;
+    /* Einrückung → Ebene */
+    const xs = [...new Set(entries.map(e => Math.round(e.x0 * 50)))].sort((a, b) => a - b);
+    entries.forEach(e => { e.lvl = Math.min(3, xs.indexOf(Math.round(e.x0 * 50))); });
+    /* gedruckte Seitenzahl → Seite im PDF: Abstand über die ersten Einträge bestimmen */
+    const last = entries[entries.length - 1].tocPage;
+    const find = async (title, from, to) => {
+      const q = norm(title).replace(/^[\d.]+\s+/, '').slice(0, 40);
+      if (q.length < 4) return null;
+      for (let p = Math.max(last + 1, from); p <= Math.min(n, to); p++) {
+        const t = await text(pdf, lib, p);
+        const k = t.full.indexOf(q);
+        if (k >= 0) { const r = rects(t, k, k + q.length); return { p, y: r.length ? r[0].y : 0 }; }
+      }
+      return null;
+    };
+    const votes = {};
+    for (const e of entries.slice(0, 10)) {
+      const f = await find(e.title, e.printed - 5, e.printed + 30);
+      if (f) votes[f.p - e.printed] = (votes[f.p - e.printed] || 0) + 1;
+    }
+    const off = Number(Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0] || 0);
+    for (const e of entries) {
+      e.p = Math.min(n, Math.max(1, e.printed + off));
+      const f = await find(e.title, e.p - 1, e.p + 1);
+      if (f) { e.p = f.p; e.y = Math.max(0, f.y - 0.01); } else e.y = 0;
+    }
+    return entries.map(e => ({ title: e.title, lvl: e.lvl, p: e.p, y: e.y, printed: e.printed }));
+  }
+  /* Inhaltsverzeichnis: zuerst eingebaut, sonst aus dem Text */
+  async function toc(pdf, lib) {
+    if (pdf._toc) return pdf._toc;
+    const ol = await outline(pdf);
+    if (ol.length) return (pdf._toc = { source: 'outline', entries: ol });
+    const tx = await fromText(pdf, lib);
+    return (pdf._toc = tx ? { source: 'text', entries: tx } : { source: 'none', entries: [] });
+  }
+  return { search, toc, norm };
+})();
+
 function pickRange(docId, sel, ownBmId, opts) {
   const d = docById(docId);
   const ro = !!(opts && opts.readonly);
@@ -1839,6 +2011,8 @@ function pickRange(docId, sel, ownBmId, opts) {
         <button class="sec" data-a="next" title="Nächste Seite">▶</button>
         <button class="sec" data-a="zout" title="Verkleinern">−</button>
         <button class="sec" data-a="zin" title="Vergrössern">+</button>
+        <span class="vfind"><input id="vfq" type="search" placeholder="🔎 Im Dokument suchen" title="Begriff eingeben, Enter = nächster Treffer"><button class="sec" data-a="fprev" title="Vorheriger Treffer">▲</button><button class="sec" data-a="fnext" title="Nächster Treffer">▼</button><span id="vfn"></span></span>
+        <button class="sec" data-a="toc" id="vtocb" title="Inhaltsverzeichnis des Dokuments">📑 Inhalt</button>
         <span class="grow"></span>
         ${ro ? `<select id="vdoc" title="Anderes Dokument öffnen – gesammelte Stellen eines Multiabschnitts bleiben erhalten" style="max-width:220px">
           <option value="">📄 Dokument wechseln …</option>
@@ -1858,6 +2032,7 @@ function pickRange(docId, sel, ownBmId, opts) {
       </div>
       <div class="vinfo" id="vinfo"></div>
       <div class="vbody">
+        <div class="vtoc hidden" id="vtoc"></div>
         <div class="vthumbs" id="vthumbs"></div>
         <div class="vmain" id="vmain"><p class="empty">PDF wird geladen${d ? ' (' + d.sizeMb + ' MB)' : ''} …</p></div>
       </div>
@@ -1932,9 +2107,9 @@ function pickRange(docId, sel, ownBmId, opts) {
         pg.querySelectorAll('.shp.mp').forEach(x => x.remove());
         MS.parts.forEach((x, k) => {
           if (x.docId !== docId || p < x.from || p > x.to) return;
-          if (x.shape) { pg.insertAdjacentHTML('beforeend', shapeHtml(x.shape, 'mp', '#1d5a9a', `<span class="mpl">⧉ Stelle ${k + 1}</span>`)); return; }
+          if (x.shape) { pg.insertAdjacentHTML('beforeend', shapeHtml(x.shape, 'mp', '#1d5a9a', `<span class="mpl">⧉ Stelle ${k + 1}${x.label ? ': ' + esc(x.label) : ''}</span>`)); return; }
           const t = p === x.from ? (x.fromY || 0) : 0, b2 = p === x.to ? (x.toY == null ? 1 : x.toY) : 1;
-          pg.insertAdjacentHTML('beforeend', `<div class="mpart" style="top:${t * 100}%;height:${(b2 - t) * 100}%">${p === x.from ? `<span>⧉ Stelle ${k + 1}</span>` : ''}</div>`);
+          pg.insertAdjacentHTML('beforeend', `<div class="mpart" style="top:${t * 100}%;height:${(b2 - t) * 100}%">${p === x.from ? `<span>⧉ Stelle ${k + 1}${x.label ? ': ' + esc(x.label) : ''}</span>` : ''}</div>`);
         });
         ms.style.display = A && A.p === p ? '' : 'none'; if (A) ms.style.top = A.y * 100 + '%';
         me.style.display = B && B.p === p ? '' : 'none'; if (B) me.style.top = B.y * 100 + '%';
@@ -1982,7 +2157,73 @@ function pickRange(docId, sel, ownBmId, opts) {
       }), { root: main, rootMargin: '800px 0px' });
       main.querySelectorAll('.vpage').forEach(el => obs.observe(el));
       marks();
+      paintHits();
       goTo(keep);
+    };
+    /* ---------- Suche im Dokument */
+    let hits = [], hitI = -1, findSeq = 0;
+    const paintHits = () => {
+      main.querySelectorAll('.vhit').forEach(x => x.remove());
+      hits.forEach((h, i) => {
+        const el = pageEl(h.p);
+        if (!el) return;
+        h.rects.forEach(r => el.insertAdjacentHTML('beforeend', `<div class="vhit${i === hitI ? ' on' : ''}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%"></div>`));
+      });
+    };
+    const showHit = (i) => {
+      if (!hits.length) return;
+      hitI = (i + hits.length) % hits.length;
+      paintHits();
+      q('#vfn').textContent = `${hitI + 1} / ${hits.length}`;
+      goTo(hits[hitI].p, Math.max(0, hits[hitI].y - 0.15));
+    };
+    const runFind = async () => {
+      const term = q('#vfq').value;
+      const my = ++findSeq;
+      if (!pdf || DocNav.norm(term).length < 2) { hits = []; hitI = -1; q('#vfn').textContent = ''; paintHits(); return; }
+      q('#vfn').textContent = 'suche …';
+      const res = await DocNav.search(pdf, await pdfLib(), term, (p, all) => { if (my === findSeq) q('#vfn').textContent = `suche … S. ${p}/${all}`; });
+      if (my !== findSeq) return;
+      hits = res; hitI = -1;
+      q('#vfn').textContent = hits.length ? hits.length + ' Treffer' : 'kein Treffer';
+      q('#vfn').classList.toggle('none', !hits.length);
+      if (hits.length) {
+        const top = cur;
+        const first = hits.findIndex(h => h.p >= top);
+        showHit(first < 0 ? 0 : first);
+      } else paintHits();
+    };
+    let findT = 0;
+    q('#vfq').addEventListener('input', () => { clearTimeout(findT); findT = setTimeout(() => { findT = 0; runFind(); }, 450); });
+    q('#vfq').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (findT) { clearTimeout(findT); findT = 0; runFind(); }
+        else if (hits.length) showHit(hitI + (e.shiftKey ? -1 : 1));
+        else runFind();
+      }
+      if (e.key === 'Escape') { e.stopPropagation(); q('#vfq').value = ''; runFind(); }
+    });
+    /* ---------- Inhaltsverzeichnis */
+    const tocShow = async () => {
+      const box = q('#vtoc');
+      const open = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !open);
+      q('#vthumbs').classList.toggle('hidden', open);
+      q('#vtocb').classList.toggle('on', open);
+      if (!open || box.dataset.done) return;
+      box.innerHTML = '<p class="empty">Inhaltsverzeichnis wird gesucht …</p>';
+      const t = await DocNav.toc(pdf, await pdfLib());
+      box.dataset.done = '1';
+      box.innerHTML = `<div class="vtoch">📑 Inhalt <small>${t.source === 'outline' ? 'aus dem PDF' : t.source === 'text' ? 'aus der Inhaltsverzeichnis-Seite' : ''}</small></div>` +
+        (t.entries.length ? t.entries.map((e, i) => `<button class="vtoci l${e.lvl}" data-i="${i}" ${e.p ? '' : 'disabled'} title="${esc(e.title)}"><span>${esc(e.title)}</span><b>${e.p || ''}</b></button>`).join('')
+          : '<p class="empty">Kein Inhaltsverzeichnis gefunden. Tipp: oben im Dokument suchen.</p>');
+      box.querySelectorAll('.vtoci').forEach(b => b.onclick = () => {
+        const e = t.entries[Number(b.dataset.i)];
+        box.querySelectorAll('.vtoci.on').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        goTo(e.p, Math.max(0, (e.y || 0) - 0.03));
+      });
     };
     /* eine Seite zeichnen (mit evtl. noch nicht gespeicherter Drehung) */
     const drawPage = async (el) => {
@@ -2028,7 +2269,7 @@ function pickRange(docId, sel, ownBmId, opts) {
       const curPart = shapePart || { docId, from: A.p, fromY: A.y, to: B.p, toY: B.y };
       const all = MS.parts.concat([curPart]);
       const m = modal(all.length > 1 ? `Neuer Multiabschnitt (${all.length} Stellen)` : 'Neuer Abschnitt', `
-        ${all.length > 1 ? `<div style="margin:0 0 12px">${all.map((x, k) => `<div style="padding:2px 0;color:var(--muted)">⧉ Stelle ${k + 1}: <b style="color:#1d2733">${esc(partLbl(x, true))}</b>${k === all.length - 1 ? ' (neu)' : ''}</div>`).join('')}</div>`
+        ${all.length > 1 ? `<div style="margin:0 0 12px">${all.map((x, k) => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--muted)">⧉ Stelle ${k + 1}: <b style="color:#1d2733;white-space:nowrap">${esc(partLbl(x, true))}</b>${k === all.length - 1 ? ' (neu)' : ''}<input class="qpl" data-k="${k}" value="${esc(x.label || '')}" maxlength="80" placeholder="Beschriftung (optional)" style="flex:1;min-width:140px;padding:4px 8px"></div>`).join('')}</div>`
           : `<p style="margin:0 0 12px;color:var(--muted)">${esc(d ? d.title : '')} · <b>${shapePart ? shapeIco(shapePart) + (shapePart.shape.type === 'rect' ? 'Fenster' : 'Freihand') + ' auf Seite ' + shapePart.from : pos(A) + ' bis ' + pos(B, true)}</b></p>`}
         <label>Titel<input id="qt" placeholder="z. B. Ölwechsel Motor" autocomplete="off"></label>
         <div class="row2">
@@ -2041,6 +2282,7 @@ function pickRange(docId, sel, ownBmId, opts) {
         { label: 'Abbrechen', cls: 'sec', onClick: (close) => { close(); saving = false; } },
         { label: '＋ Weitere Stelle', cls: 'sec', onClick: (close) => {
             /* diese Stelle merken und die nächste markieren – zusammen ein Multiabschnitt */
+            readLabels();
             MS.fill = { t: $('#qt', m.el).value, c: $('#qc', m.el).value, s: $('#qs', m.el).value, a: $('#qa', m.el).checked, g: groups };
             MS.parts.push(curPart);
             close(); saving = false;
@@ -2050,6 +2292,7 @@ function pickRange(docId, sel, ownBmId, opts) {
         { label: 'Speichern', busy: 'Speichert …', onClick: async (close) => {
             const title = $('#qt', m.el).value.trim();
             if (!title) { toast('Bitte einen Titel eingeben.', true); $('#qt', m.el).focus(); throw new Error('kein Titel'); }
+            readLabels();
             const before = new Set(D.bookmarks.map(x => x.id));
             const obj = { id: '', title, docId: all[0].docId, from: all[0].from, fromY: all[0].fromY, to: all[0].to, toY: all[0].toY, parts: all.length > 1 ? all : null,
               shape: all.length === 1 ? all[0].shape || null : null,
@@ -2072,6 +2315,9 @@ function pickRange(docId, sel, ownBmId, opts) {
           } },
       ]);
       $('#qg', m.el).onclick = async () => { groups = await pickGroups(groups); $('#qg', m.el).textContent = gLabel(groups); };
+      function readLabels() {               /* Beschriftungen der Stellen übernehmen */
+        m.el.querySelectorAll('.qpl').forEach(i => { const v = i.value.trim().slice(0, 80); if (v) all[Number(i.dataset.k)].label = v; else delete all[Number(i.dataset.k)].label; });
+      }
       if (MS.fill) {                         /* Angaben vom Multiabschnitt behalten */
         $('#qt', m.el).value = MS.fill.t; $('#qc', m.el).value = MS.fill.c; $('#qs', m.el).value = MS.fill.s; $('#qa', m.el).checked = MS.fill.a;
         groups = MS.fill.g; $('#qg', m.el).textContent = gLabel(groups);
@@ -2270,6 +2516,13 @@ function pickRange(docId, sel, ownBmId, opts) {
       pickRange(nid, null, null, { readonly: true });
     });
     ov.addEventListener('click', (e) => {
+      const fa = e.target.closest('[data-a=fprev],[data-a=fnext],[data-a=toc]');
+      if (fa) {
+        e.stopPropagation();
+        if (fa.dataset.a === 'toc') return pdf && tocShow();
+        if (!hits.length) return runFind();
+        return showHit(hitI + (fa.dataset.a === 'fnext' ? 1 : -1));
+      }
       const rb = e.target.closest('[data-rot]');
       if (rb) {
         e.stopPropagation();
