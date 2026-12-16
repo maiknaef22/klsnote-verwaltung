@@ -1,0 +1,288 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KLSnote – Anleitung Verwaltung</title><style>*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1f2a22;background:#f4f6f2}
+main{max-width:860px;margin:0 auto;padding:18px 18px 60px;background:#fff;min-height:100vh}
+nav.top{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0;margin-bottom:6px;background:#fff;border-bottom:1px solid #e3e7e1}
+nav.top a{padding:6px 12px;border-radius:8px;background:#eef4ee;color:#2e6b3a;text-decoration:none;font-weight:600;font-size:14px}
+nav.top a.on{background:#2e6b3a;color:#fff}nav.top select{margin-left:auto;max-width:55%;padding:6px;border-radius:8px;border:1px solid #cfd8cc;font-size:14px}
+h1{font-size:26px;margin:14px 0 4px;color:#2e6b3a}h2{font-size:21px;margin:34px 0 8px;padding-top:8px;border-top:2px solid #e3e7e1;color:#2e6b3a}h3{font-size:17px;margin:22px 0 6px}
+.stand{color:#6b766d;font-size:14px;margin:0 0 14px}img{max-width:100%;height:auto;border:1px solid #dfe5dc;border-radius:8px;margin:6px 0 10px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:15px;display:block;overflow-x:auto}th,td{border:1px solid #dfe5dc;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef4ee}code{background:#f0f2ee;padding:1px 4px;border-radius:4px;font-size:14px}li{margin:3px 0}</style></head><body><main><nav class="top"><a href="verwaltung.html" class="on">Verwaltung</a><select onchange="if(this.value)location.hash=this.value"><option value="">Kapitel …</option><option value="#k0">Anmeldung und Übersicht</option><option value="#k1">Dokumente und Kategorien</option><option value="#k2">Der Dokument-Viewer</option><option value="#k3">Abschnitte anlegen</option><option value="#k4">Abschnitte ändern</option><option value="#k5">Benutzer, Gruppen und Anträge</option><option value="#k6">Veröffentlichen und Updates</option></select></nav><h1>KLSnote – Anleitung Verwaltung</h1>
+<p class="stand">Stand 16.12.2026</p>
+<p>In der Verwaltung pflegst du Dokumente, Abschnitte, Benutzer und Gruppen; erst <strong>Veröffentlichen</strong> bringt die Änderungen auf die Tablets. Diese Anleitung gilt ab Stand 16.12.2026.</p>
+<h2 id="k0">Anmeldung und Übersicht</h2>
+<ol>
+<li>Die Verwaltung öffnen: <code>https://&lt;name&gt;.github.io/klsnote-verwaltung/</code> (oder die Apps-Script-Adresse, die auf <code>/exec</code> endet).</li>
+<li>Admin-Passwort eingeben → <strong>Anmelden</strong>.</li>
+</ol>
+<p>Die Anmeldung gilt 6 Stunden. Nach 5 falschen Passwörtern ist sie 10 Minuten gesperrt.</p>
+<p><img alt="Anmeldung Verwaltung" src="img/b01.jpg" /></p>
+<p>Die <strong>Übersicht</strong> zeigt:</p>
+<ul>
+<li>Anzahl Dokumente und Benutzer, welche Geräte aktuell sind und welche sich seit über 7 Tagen nicht gemeldet haben,</li>
+<li>die App-Version für die Tablets (siehe Veröffentlichen und Updates),</li>
+<li>gelbe Meldungen, etwa „📨 1 Antrag“ für ein Benutzer-Dokument,</li>
+<li>oben rechts <strong>Veröffentlichen</strong> und „● Nicht veröffentlichte Änderungen“, solange etwas offen ist.</li>
+</ul>
+<p><img alt="Übersicht" src="img/b02.jpg" /></p>
+<p>Ein Ablauf im Alltag:</p>
+<ol>
+<li>PDFs hochladen.</li>
+<li>Titel, Kategorie und Gruppen prüfen.</li>
+<li>Abschnitte anlegen.</li>
+<li><strong>Veröffentlichen</strong>.</li>
+</ol>
+<p>Beim Speichern, Löschen und Veröffentlichen zeigt ein Ladebalken, dass der Server arbeitet.</p>
+<h2 id="k1">Dokumente und Kategorien</h2>
+<p>Im Bereich <strong>Dokumente</strong> steht links der Kategorienbaum (höchstens 3 Ebenen), rechts die Dokumente der gewählten Kategorie, gruppiert nach Unterkategorien.</p>
+<p><img alt="Dokumente und Kategorien" src="img/b03.jpg" /></p>
+<h3>Kategorien</h3>
+<ul>
+<li><strong>＋ Hauptkategorie</strong> oben; beim Überfahren einer Kategorie: <strong>＋</strong> Unterkategorie, <strong>✏️</strong> umbenennen, <strong>↑ ↓</strong> Reihenfolge, <strong>🗑</strong> löschen (nur wenn leer).</li>
+<li>Kategorien lassen sich per Ziehen unter eine andere hängen; auf „Alle Dokumente“ gezogen werden sie Hauptkategorie.</li>
+<li>Die Drive-Ordner bleiben davon unberührt.</li>
+</ul>
+<h3>PDFs hochladen</h3>
+<ul>
+<li>PDFs vom Computer <strong>auf die Dokumentliste</strong> ziehen (landen in der gewählten Kategorie) oder <strong>direkt auf eine Kategorie</strong> im Baum.</li>
+<li>Oder <strong>PDFs hochladen</strong> (Kategorie wählen) bzw. <strong>Drive einlesen</strong>, wenn die Dateien schon im Drive-Ordner liegen.</li>
+<li>In Drive landen die Dateien automatisch in einem Ordner nach dem Kategorie-Pfad. PDFs über 30 MB werden nicht ausgeliefert.</li>
+</ul>
+<h3>Angaben pro Dokument</h3>
+<table>
+<thead>
+<tr>
+<th>Spalte</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Titel</td>
+<td>Name auf den Tablets</td>
+</tr>
+<tr>
+<td>Kategorie</td>
+<td>Ablage im Baum (oder Dokument am Griff ⠿ auf eine Kategorie ziehen)</td>
+</tr>
+<tr>
+<td>Sortierung</td>
+<td>Reihenfolge innerhalb der Kategorie</td>
+</tr>
+<tr>
+<td>Gruppen</td>
+<td>wer das Dokument bekommt („alle“ = alle)</td>
+</tr>
+<tr>
+<td>Gültig</td>
+<td>Jahre, in denen es erscheint (leer = immer); dieses Jahr ungültige sind orange</td>
+</tr>
+<tr>
+<td>Aktiv</td>
+<td>ausgeschaltet = nicht auf den Tablets</td>
+</tr>
+</tbody>
+</table>
+<p>Nach Änderungen <strong>Änderungen speichern</strong>. <strong>▸ x Abschnitte</strong> klappt die Abschnitte eines Dokuments auf, <strong>👁</strong> öffnet den Viewer.</p>
+<h2 id="k2">Der Dokument-Viewer</h2>
+<p><strong>👁</strong> beim Dokument zeigt das ganze PDF mit Miniaturen links, Seitenzahl, ◀ ▶ und Zoom. Alle Abschnitte sind farbig umrandet und tragen eine Fahne; Fahnen an derselben Stelle stehen untereinander.</p>
+<p><img alt="Viewer mit Suche, Inhalt und Zurück-Knopf" src="img/n05.jpg" /></p>
+<table>
+<thead>
+<tr>
+<th>Funktion</th>
+<th>Bedienung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Im Dokument suchen</td>
+<td>Begriff ins Suchfeld oben; Treffer gelb, der aktuelle orange; ▲ ▼ oder Enter (Shift+Enter rückwärts)</td>
+</tr>
+<tr>
+<td>📑 Inhalt</td>
+<td>Inhaltsverzeichnis links; ein Klick springt zur Stelle. Fehlt ein eingebautes Verzeichnis, liest KLSnote die Inhaltsverzeichnis-Seite aus und rechnet die gedruckten Seitenzahlen um</td>
+</tr>
+<tr>
+<td>Seiten drehen</td>
+<td>Maus über die Seite → ⟲ / ⟳ → oben <strong>💾 Drehung speichern</strong>. Gedreht wird direkt im PDF in Drive; danach Veröffentlichen</td>
+</tr>
+<tr>
+<td>Fahne einmal klicken</td>
+<td>Abschnitt bearbeiten</td>
+</tr>
+<tr>
+<td>Fahne doppelt klicken</td>
+<td>Menü (siehe Abschnitte ändern)</td>
+</tr>
+</tbody>
+</table>
+<p>Bei eingescannten PDFs ohne Text gehen Suche und ausgelesenes Inhaltsverzeichnis nicht. Liegen auf einer gedrehten Seite schon Abschnitte, fragt die Verwaltung vorher nach.</p>
+<h2 id="k3">Abschnitte anlegen</h2>
+<p>Abschnitte legst du am schnellsten direkt im Viewer an. Oben wählst du die Art:</p>
+<table>
+<thead>
+<tr>
+<th>Art</th>
+<th>So geht es</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>▬ Linie</td>
+<td><strong>⇤ Start setzen</strong> → auf den Anfang klicken → auf das Ende klicken (Tasten <strong>S</strong> / <strong>E</strong> = Seitenanfang / Seitenende)</td>
+</tr>
+<tr>
+<td>▭ Fenster</td>
+<td>mit der Maus ein Rechteck über die Stelle ziehen</td>
+</tr>
+<tr>
+<td>✎ Freihand</td>
+<td>Punkte rund um die Stelle anklicken (alle auf einer Seite) → <strong>Fertig ✓</strong>; „↶ Punkt zurück“</td>
+</tr>
+</tbody>
+</table>
+<p>Danach öffnet sich das Fenster: Titel, Kategorie, Sortierung, Gruppen, Aktiv → <strong>Speichern</strong> (oder Enter). Der Viewer bleibt offen, der nächste Klick setzt den Start des nächsten Abschnitts. <strong>„⇤ direkt nach … beginnen“</strong> setzt den Start ans Ende des letzten Abschnitts.</p>
+<p><img alt="Fenster zum Speichern eines Abschnitts" src="img/b04.jpg" /></p>
+<h3>Multiabschnitte</h3>
+<ol>
+<li>Erste Stelle markieren, im Fenster <strong>＋ Weitere Stelle</strong>. Jede Stelle lässt sich beschriften (z. B. „Öl ablassen“).</li>
+<li>Nächste Stelle markieren, für ein anderes Dokument oben <strong>📄 Dokument wechseln</strong>.</li>
+<li>Zum Schluss <strong>Speichern</strong>. „✕ verwerfen“ löscht die gesammelten Stellen.</li>
+</ol>
+<p>Ein Multiabschnitt erscheint bei jedem Dokument, aus dem eine Stelle stammt.</p>
+<h3>Vorhandene Abschnitte verknüpfen</h3>
+<p>Im Bereich <strong>Lesezeichen</strong> die Abschnitte in der gewünschten Reihenfolge ankreuzen → <strong>⧉ … zu Multiabschnitt verknüpfen</strong> → Titel → Speichern. Verknüpfte Stellen (🔗) ändern sich mit, wenn der ursprüngliche Abschnitt geändert wird. Wird dieser gelöscht, warnt die Verwaltung; die Stelle bleibt mit dem letzten Stand erhalten.</p>
+<p>Im Bearbeiten-Fenster nimmt <strong>⧉ Vorhandenen Abschnitt anhängen …</strong> ebenfalls einen bestehenden Abschnitt dazu.</p>
+<h2 id="k4">Abschnitte ändern</h2>
+<h3>Bearbeiten-Fenster</h3>
+<p>✏️ in der Liste oder ein Klick auf die Fahne im Viewer öffnet das Bearbeiten-Fenster. Dort lassen sich Titel und Angaben ändern, und der <strong>Bereich</strong>:</p>
+<ul>
+<li><strong>📖 Im PDF auswählen</strong> wählt Start und Ende neu (bei einem einfachen Abschnitt).</li>
+<li>Bei Multiabschnitten hat jede Stelle <strong>📖</strong> (neu wählen), <strong>↑</strong> (umsortieren) und <strong>✕</strong> (entfernen); <strong>＋ Weitere Stelle</strong> fügt eine hinzu.</li>
+</ul>
+<p>Das neue Wählen hier arbeitet mit Start und Ende. Ein Fenster- oder Freihand-Abschnitt wird dabei zu einem Von-bis-Abschnitt.</p>
+<h3>Doppelklick-Menü</h3>
+<p>Ein <strong>Doppelklick</strong> auf eine Fahne im Viewer öffnet ein kleines Menü:</p>
+<table>
+<thead>
+<tr>
+<th>Eintrag</th>
+<th>Wirkung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✏️ Bearbeiten</td>
+<td>Bearbeiten-Fenster, danach zurück in den Viewer</td>
+</tr>
+<tr>
+<td>⧉ Multiabschnitt ansehen</td>
+<td>Vorschau mit allen Stellen</td>
+</tr>
+<tr>
+<td>🗑 Abschnitt löschen</td>
+<td>löscht nach Rückfrage</td>
+</tr>
+<tr>
+<td>✕ Stelle entfernen</td>
+<td>nur bei einer Stelle eines Multiabschnitts; bleibt eine übrig, wird es ein normaler Abschnitt</td>
+</tr>
+</tbody>
+</table>
+<p>In der <strong>Vorschau eines Multiabschnitts</strong> (👁) öffnet ein Doppelklick auf „⧉ Stelle 2 von 3 …“ dasselbe Menü mit <strong>📄 Im Spenderdokument öffnen</strong>. Das Dokument, aus dem die Stelle stammt, öffnet sich an dieser Stelle. Dort kannst du den Abschnitt über seine Fahne bearbeiten; <strong>↩ Zurück zu „Titel“</strong> führt zur Vorschau zurück.</p>
+<p><img alt="Doppelklick-Menü in der Vorschau eines Multiabschnitts" src="img/n02.jpg" /></p>
+<h3>Sortierung und Lesezeichen-Liste</h3>
+<p>Die Zahl bei <strong>Sortierung</strong> bestimmt die Reihenfolge der Abschnitte (1, 2, 3 …) in der Verwaltung und auf den Tablets. Abschnitte ohne Zahl folgen nach Position im PDF; Multiabschnitte stehen unten.</p>
+<p>Im Bereich <strong>Lesezeichen</strong> ordnest du die Liste nach Gruppen, Kategorie oder Dokument und kannst „nur eine Gruppe anzeigen“, um zu sehen, was deren Benutzer bekommen.</p>
+<p><img alt="Lesezeichen-Liste" src="img/b05.jpg" /></p>
+<h2 id="k5">Benutzer, Gruppen und Anträge</h2>
+<h3>Benutzer</h3>
+<table>
+<thead>
+<tr>
+<th>Feld</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Benutzername</td>
+<td>für die Anmeldung auf Tablet und Web</td>
+</tr>
+<tr>
+<td>Name, Notiz</td>
+<td>zur Information</td>
+</tr>
+<tr>
+<td>Gruppen</td>
+<td>bestimmen, welche Dokumente der Benutzer bekommt</td>
+</tr>
+<tr>
+<td>PIN</td>
+<td>optional, 4–8 Ziffern</td>
+</tr>
+<tr>
+<td>📢 Kantonsmitarbeiter</td>
+<td>darf Kommentare, Abschnitte und eigene Dokumente freigeben</td>
+</tr>
+<tr>
+<td>Aktiv</td>
+<td>ausgeschaltet = kann sich nicht mehr anmelden</td>
+</tr>
+</tbody>
+</table>
+<p>Die Liste zeigt pro Benutzer den Sync-Status (aktuell, veraltet, noch nie angemeldet), den letzten Kontakt, das Gerät und die App-Version.</p>
+<p><img alt="Benutzer" src="img/b06.jpg" /></p>
+<h3>Gruppen</h3>
+<p>Zum Beispiel <code>werkstatt</code> oder <code>büro</code>. Ein Benutzer sieht alles mit „alle“ plus alles aus seinen Gruppen. Umbenennen wirkt überall.</p>
+<h3>Anträge für Benutzer-Dokumente</h3>
+<p>Beantragt ein Benutzer „Freigabe für alle“, erscheint oben eine gelbe Meldung <strong>„📨 … Antrag“</strong> → <strong>Ansehen und entscheiden</strong>:</p>
+<ul>
+<li><strong>👁</strong> Dokument ansehen.</li>
+<li><strong>✓ Für alle übernehmen:</strong> Titel, Kategorie und Gruppen wählen. Das PDF wandert in Drive in den Kategorie-Ordner und erscheint unter Dokumente; danach Veröffentlichen.</li>
+<li><strong>✕ Privat lassen:</strong> optional mit Begründung; das Dokument bleibt beim Benutzer.</li>
+</ul>
+<p>Kommentare und private Dokumente der Benutzer zeigt die Verwaltung nicht an. Die Drive-Ordner „KLSnote Kommentare (privat)“ und „KLSnote Benutzer-Dokumente (privat)“ nicht freigeben und nicht löschen.</p>
+<h2 id="k6">Veröffentlichen und Updates</h2>
+<h3>Veröffentlichen</h3>
+<p><strong>Veröffentlichen</strong> oben rechts bringt alle Änderungen auf die Tablets und ins Web. Die Geräte holen den neuen Stand innert etwa 2 Minuten, sobald sie online sind.</p>
+<h3>App-Update für die Tablets</h3>
+<ol>
+<li>Die neuen App-Dateien in das GitHub-Repository <code>klsnote-tablet</code> hochladen (<code>www</code>-Dateien in den Ordner <code>www</code>, <code>package.json</code> ins Hauptverzeichnis).</li>
+<li><strong>Actions → Android-APK bauen → Run workflow</strong>, optional „Was ist neu?“ ausfüllen.</li>
+<li>GitHub baut die APK und stellt sie automatisch bereit. Die Tablets zeigen „Neue App-Version verfügbar“.</li>
+</ol>
+<p>In der Übersicht und unter Benutzer siehst du, welche Geräte noch eine ältere Version haben. Von Hand geht es über „⬆ Neue APK bereitstellen“ in der Übersicht.</p>
+<h3>Code-Updates einspielen</h3>
+<table>
+<thead>
+<tr>
+<th>Teil</th>
+<th>Datei</th>
+<th>Wohin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server</td>
+<td><code>Code.gs</code>, <code>Admin.html</code></td>
+<td>Apps-Script-Editor ersetzen → Bereitstellen → Bereitstellungen verwalten → ✏️ → <strong>Neue Version</strong></td>
+</tr>
+<tr>
+<td>Verwaltung</td>
+<td><code>index.html</code></td>
+<td>Repository <code>klsnote-verwaltung</code>; <code>config.js</code> bleibt</td>
+</tr>
+<tr>
+<td>Web-App</td>
+<td><code>index.html</code>, <code>app.js</code>, <code>app.css</code></td>
+<td>Hauptverzeichnis von <code>klsnote-web</code>; <code>config.js</code> und <code>lib/</code> bleiben; danach Ctrl+F5</td>
+</tr>
+<tr>
+<td>Tablet-App</td>
+<td><code>www/…</code>, <code>package.json</code></td>
+<td><code>klsnote-tablet</code> → Run workflow</td>
+</tr>
+</tbody>
+</table>
+<p>Ohne <strong>Neue Version</strong> läuft in Apps Script der alte Code weiter.</p></main></body></html>

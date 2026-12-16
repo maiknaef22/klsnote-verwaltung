@@ -533,14 +533,17 @@ async function load() {
   render();
 }
 
+/* Anleitung: liegt bei der GitHub-Fassung im Ordner anleitung/ (in Apps Script nicht vorhanden) */
+const HELP_URL = new RegExp('google').test(location.hostname) ? '' : 'anleitung/verwaltung.html';
 /* =============================================================== Rahmen */
 function render() {
   $('#nav').innerHTML = VIEWS.map(([k, l]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('') +
-    `<button data-v="logout" title="Abmelden">⎋</button>`;
+    (HELP_URL ? `<button data-v="help" title="Anleitung">ⓘ</button>` : '') + `<button data-v="logout" title="Abmelden">⎋</button>`;
   $('#nav').onclick = async (e) => {
     const v = e.target.dataset.v;
     if (!v) return;
     if (v === 'logout') return logout('Abgemeldet.');
+    if (v === 'help') return window.open(HELP_URL, '_blank');
     if (Object.keys(dirty).length && view === 'docs' && v !== 'docs') {
       if (!(await saveDocs())) return;
     }
