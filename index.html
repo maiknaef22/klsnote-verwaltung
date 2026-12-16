@@ -142,6 +142,17 @@
   .chip.sc { background:#fff; border:2px solid; }
   .seclabel { transition:opacity .6s ease; }
   .vmain:not(.moving) .seclabel { opacity:.12; pointer-events:none; }
+  .pflag { cursor:pointer; user-select:none; }
+  .pflag:hover { text-decoration:underline dotted; }
+  .vback { background:#fff3d6; border:1px solid #e0b44a; color:#6a4a00; font-weight:600; }
+  .flagmenu { position:fixed; z-index:9000; min-width:230px; max-width:340px; background:#fff; color:#1f2a22; border-radius:12px; box-shadow:0 10px 32px rgba(0,0,0,.28); padding:6px; font-size:14px; }
+  .flagmenu .fmhead { font-weight:700; padding:8px 10px 6px; border-bottom:1px solid #e6ebe6; margin-bottom:4px; }
+  .flagmenu .fmhead span { display:block; font-weight:400; font-size:12px; color:#6b766d; margin-top:2px; }
+  .flagmenu button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:0; color:inherit; padding:9px 10px; border-radius:8px; font-size:14px; cursor:pointer; }
+  .flagmenu button:hover { background:#eef4ee; }
+  .flagmenu button.danger { color:#b3261e; }
+  .flagmenu button.danger:hover { background:#fdecea; }
+  .flagmenu .fmi { width:22px; text-align:center; }
   .vmain:not(.moving) .secbox { background:transparent !important; }
   /* Kategorienbaum */
   .docgrid { display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start; }
@@ -1616,11 +1627,46 @@ async function delBookmark(bm) {
   if (!bm) return;
   const used = usedIn(bm.id);
   if (!(await confirmBox(isMulti(bm) ? 'Multiabschnitt löschen' : 'Abschnitt löschen', `„${esc(bm.title)}“ löschen?` + (used.length
-    ? `<br><br>🔗 Er ist mit ${used.length === 1 ? 'dem Multiabschnitt' : 'den Multiabschnitten'} ${used.map(x => '„' + esc(x.title) + '“').join(', ')} verknüpft. Dort bleibt die Stelle mit dem jetzigen Stand erhalten (nicht mehr verknüpft).` : ''), 'Löschen', 'danger'))) return;
+    ? `<br><br>🔗 Er ist mit ${used.length === 1 ? 'dem Multiabschnitt' : 'den Multiabschnitten'} ${used.map(x => '„' + esc(x.title) + '“').join(', ')} verknüpft. Dort bleibt die Stelle mit dem jetzigen Stand erhalten (nicht mehr verknüpft).` : ''), 'Löschen', 'danger'))) return false;
   D = await api('adminDeleteBookmark', bm.id);
   toast('Gelöscht');
   render();
+  return true;
 }
+/** Eine Stelle aus einem Multiabschnitt entfernen; bleibt nur eine übrig, wird er ein normaler Abschnitt */
+async function removeBmPart(bm, k) {
+  if (!bm || !isMulti(bm) || !bm.parts[k]) return false;
+  const pt = bm.parts[k];
+  if (!(await confirmBox('Stelle entfernen', `Stelle ${k + 1} (${esc(docShort(partDoc(bm, pt)))} · S. ${esc(pgRange(pt))}${pt.label ? ' · ' + esc(pt.label) : ''}) aus „${esc(bm.title)}“ entfernen?` +
+    (bm.parts.length === 2 ? '<br><br>Danach bleibt nur noch eine Stelle – der Multiabschnitt wird zu einem normalen Abschnitt.' : ''), 'Entfernen', 'danger'))) return false;
+  const left = bm.parts.filter((x, i) => i !== k);
+  const p0 = left[0];
+  const obj = Object.assign({}, bm, { docId: partDoc(bm, p0), from: p0.from, fromY: p0.fromY || 0, to: p0.to, toY: p0.toY == null ? 1 : p0.toY });
+  delete obj.color; delete obj.level; delete obj.multiOf; delete obj.partIdx;
+  if (left.length > 1) { obj.parts = left.map(x => Object.assign({}, x, { docId: partDoc(bm, x) })); obj.shape = null; }
+  else { obj.parts = null; obj.shape = p0.shape || null; }
+  D = await api('adminSaveBookmark', obj);
+  toast('Stelle entfernt');
+  render();
+  return true;
+}
+/** Kleines Menü an einer Fahne; items = [{i, l, cls, fn}] */
+function flagMenu(anchor, bm, k, items, x) {
+  closeFlagMenu();
+  const m = document.createElement('div');
+  m.className = 'flagmenu';
+  m.innerHTML = `<div class="fmhead">${esc(bm.title)}${k !== null && k !== undefined ? `<span>Stelle ${k + 1} von ${bm.parts.length}${bm.parts[k].label ? ' · ' + esc(bm.parts[k].label) : ''}</span>` : ''}</div>` +
+    items.map((x, i) => `<button data-fm="${i}" class="${x.cls || ''}"><span class="fmi">${x.i}</span>${esc(x.l)}</button>`).join('');
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  const W = m.offsetWidth, H = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(x != null ? x - 40 : r.left, innerWidth - W - 6)) + 'px';
+  m.style.top = (r.bottom + 6 + H < innerHeight ? r.bottom + 6 : Math.max(6, r.top - H - 6)) + 'px';
+  m.onclick = (e) => { const b = e.target.closest('[data-fm]'); if (!b) return; closeFlagMenu(); items[Number(b.dataset.fm)].fn(); };
+  setTimeout(() => document.addEventListener('pointerdown', flagMenuAway, true), 0);
+}
+function closeFlagMenu() { const m = document.querySelector('.flagmenu'); if (m) m.remove(); document.removeEventListener('pointerdown', flagMenuAway, true); }
+function flagMenuAway(e) { if (!e.target.closest('.flagmenu')) closeFlagMenu(); }
 /* Multiabschnitte, die Stellen aus diesem Abschnitt verknüpft haben */
 const usedIn = (id) => D.bookmarks.filter(x => x.id !== id && isMulti(x) && x.parts.some(pt => pt.ref === id));
 /* Fenster/Freihand: shape = {type:'rect', x,y,w,h} oder {type:'poly', pts:[[x,y],…]} (Anteile der Seite) */
@@ -1654,7 +1700,7 @@ function docSections(list, docId) {
     if (!isMulti(b)) return out.push(Object.assign(b, { level: 0 }));
     b.parts.forEach((pt, k) => {
       if (docId && partDoc(b, pt) !== docId) return;      /* nur Stellen aus diesem Dokument einrahmen */
-      out.push(Object.assign({}, b, pt, { docId: partDoc(b, pt), title: `⧉ ${b.title} (${k + 1}/${b.parts.length}${pt.label ? ': ' + pt.label : ''})`, multiOf: b, level: 0 }));
+      out.push(Object.assign({}, b, pt, { docId: partDoc(b, pt), title: `⧉ ${b.title} (${k + 1}/${b.parts.length}${pt.label ? ': ' + pt.label : ''})`, multiOf: b, partIdx: k, level: 0 }));
     });
   });
   out.sort((a, b) => a.from - b.from || (a.fromY || 0) - (b.fromY || 0) || a.title.localeCompare(b.title, 'de'));
@@ -1664,19 +1710,21 @@ function docSections(list, docId) {
   });
   return out;
 }
+const stackTop = (at, b) => { const k = Math.round((b.fromY || 0) * 50); at[k] = (at[k] || 0) + 1; return (at[k] - 1) * 22; };
 /** HTML der farbigen Rahmen für eine Seite */
 function secBoxes(secs, p, clickable) {
+  const at = {};                                  /* Fahnen an derselben Stelle untereinander */
   return secs.filter(b => p >= b.from && p <= b.to).map(b => {
     if (b.shape) {                                  /* Fenster/Freihand einrahmen */
       const bx = shapeBox(b.shape);
       return shapeHtml(b.shape, 'sec', b.color) +
-        `<span class="seclabel" data-sec="${esc(b.id)}" style="background:${b.color};left:${bx.x * 100}%;top:calc(${bx.y * 100}% - 22px)" ${clickable ? '' : 'data-noclick="1"'}>${shapeIco(b)}${esc(b.title)} · S. ${b.from}</span>`;
+        `<span class="seclabel" data-sec="${esc(b.id)}"${b.partIdx != null ? ` data-k="${b.partIdx}"` : ''} style="background:${b.color};left:${bx.x * 100}%;top:calc(${bx.y * 100}% - 22px)" ${clickable ? '' : 'data-noclick="1"'}>${shapeIco(b)}${esc(b.title)} · S. ${b.from}</span>`;
     }
     const t = p === b.from ? (b.fromY || 0) : 0, e = p === b.to ? (b.toY == null ? 1 : b.toY) : 1;
     const ins = 4 + b.level * 7;
     return `<div class="secbox" style="top:${t * 100}%;height:${(e - t) * 100}%;left:${ins}px;right:${ins}px;border-color:${b.color};` +
       `border-top-width:${p === b.from ? 3 : 0}px;border-bottom-width:${p === b.to ? 3 : 0}px;background:${b.color}0d">` +
-      (p === b.from ? `<span class="seclabel" data-sec="${esc(b.id)}" style="background:${b.color}" ${clickable ? '' : 'data-noclick="1"'}>` +
+      (p === b.from ? `<span class="seclabel" data-sec="${esc(b.id)}"${b.partIdx != null ? ` data-k="${b.partIdx}"` : ''} style="background:${b.color};top:${stackTop(at, b)}px" ${clickable ? '' : 'data-noclick="1"'}>` +
         `${esc(b.title)} · S. ${b.from}${b.to > b.from ? '–' + b.to : ''}</span>` : '') + '</div>';
   }).join('');
 }
@@ -1728,7 +1776,8 @@ function previewSection(bm) {
     const from = Math.min(sg.from, pdfS.numPages), to = Math.min(Math.max(sg.to, from), pdfS.numPages);
     if (segs.length > 1) {
       const h = document.createElement('div');
-      h.className = 'plab'; h.style.cssText = `font-weight:700;color:${sec.color};margin-top:${k ? 18 : 0}px`;
+      h.className = 'plab pflag'; h.dataset.k = k; h.title = 'Doppelklick: im Spenderdokument öffnen, bearbeiten oder Stelle entfernen';
+      h.style.cssText = `font-weight:700;color:${sec.color};margin-top:${k ? 18 : 0}px`;
       h.textContent = `⧉ Stelle ${k + 1} von ${segs.length} · ${sg.label ? sg.label + ' · ' : ''}${crossDoc(sec) ? docShort(partDoc(sec, sg)) + ' · ' : ''}S. ${pgRange(sg)}`;
       main.appendChild(h);
     }
@@ -1761,6 +1810,22 @@ function previewSection(bm) {
     }
   };
 
+  ov.addEventListener('dblclick', (e) => {
+    const h = e.target.closest('.pflag'); if (!h) return;
+    e.preventDefault();
+    const k = Number(h.dataset.k), pt = bmParts(sec)[k];
+    const cur0 = D.bookmarks.find(x => x.id === sec.id) || sec;
+    flagMenu(h, cur0, k, [
+      { i: '📄', l: 'Im Spenderdokument öffnen', fn: () => { close(); pickRange(partDoc(sec, pt), pt, null, { readonly: true, back: sec.id }); } },
+      { i: '✏️', l: 'Bearbeiten', fn: () => { close(); openBookmark(cur0); } },
+      { i: '✕', l: 'Stelle ' + (k + 1) + ' entfernen', cls: 'danger', fn: async () => {
+          if (!(await removeBmPart(cur0, k))) return;
+          close();
+          const nb = D.bookmarks.find(x => x.id === sec.id);
+          if (nb && isMulti(nb)) previewSection(nb);
+        } },
+    ], e.clientX);
+  });
   ov.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a;
@@ -2059,6 +2124,24 @@ function pickRange(docId, sel, ownBmId, opts) {
     const pct = (y) => Math.round(y * 100);
     const pos = (x, end) => (end ? x.y >= 1 : x.y <= 0) ? `Seite ${x.p}` : `Seite ${x.p} (bei ${pct(x.y)} %)`;
 
+    let flagT = 0, flagEl = null;
+    const viewerFlagMenu = (lab, bm, k) => {
+      const multi = isMulti(bm) && k !== null;
+      const reopen = () => pickRange(docId, { from: cur, fromY: 0, to: cur, toY: 1 }, null, { readonly: true, back: opts.back });
+      const items = [{ i: '✏️', l: 'Bearbeiten', fn: () => { finish(null); openBookmark(bm, { returnTo: 'viewer' }); } }];
+      if (isMulti(bm)) items.push({ i: '⧉', l: 'Multiabschnitt ansehen', fn: () => { finish(null); previewSection(bm); } });
+      if (multi) items.push({ i: '✕', l: 'Stelle ' + (k + 1) + ' entfernen', cls: 'danger', fn: async () => { if (await removeBmPart(bm, k)) { finish(null); reopen(); } } });
+      else items.push({ i: '🗑', l: isMulti(bm) ? 'Multiabschnitt löschen' : 'Abschnitt löschen', cls: 'danger', fn: async () => { if (await delBookmark(bm)) { finish(null); reopen(); } } });
+      flagMenu(lab, bm, multi ? k : null, items);
+    };
+    if (ro && opts.back) {                /* aus einem Multiabschnitt hierher gesprungen: Knopf zurück */
+      const bb = document.createElement('button');
+      const src = D.bookmarks.find(x => x.id === opts.back);
+      bb.className = 'vback'; bb.textContent = '↩ Zurück zu „' + (src ? src.title : 'Abschnitt') + '“';
+      bb.title = 'Zurück zur Vorschau des Multiabschnitts';
+      bb.onclick = () => { const s2 = D.bookmarks.find(x => x.id === opts.back); finish(null); if (s2) previewSection(s2); };
+      if (src) q('.vbar').prepend(bb);
+    }
     const finish = (val) => {
       document.removeEventListener('keydown', onKey);
       obs && obs.disconnect(); tobs && tobs.disconnect();
@@ -2539,8 +2622,13 @@ function pickRange(docId, sel, ownBmId, opts) {
       const lab = e.target.closest('[data-sec]');
       if (lab && !mode) {
         const bm = D.bookmarks.find(x => x.id === lab.dataset.sec);
-        if (ro && bm) { finish(null); openBookmark(bm, { returnTo: 'viewer' }); }
-        else if (bm) goTo(bm.from, bm.fromY || 0);
+        if (!bm) return;
+        const k = lab.dataset.k === undefined ? null : Number(lab.dataset.k);
+        if (!ro) return goTo(bm.from, bm.fromY || 0);
+        /* einfacher Klick = bearbeiten (wie bisher), Doppelklick = kleines Menü */
+        if (flagT && flagEl === lab) { clearTimeout(flagT); flagT = 0; return viewerFlagMenu(lab, bm, k); }
+        clearTimeout(flagT); flagEl = lab;
+        flagT = setTimeout(() => { flagT = 0; finish(null); openBookmark(bm, { returnTo: 'viewer' }); }, 300);
         return;
       }
       const th = e.target.closest('.thumb'); if (th) return goTo(Number(th.dataset.p));
