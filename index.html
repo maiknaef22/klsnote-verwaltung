@@ -10,6 +10,27 @@
   :root { --bg:#f4f5f2; --card:#fff; --text:#1f2a1f; --muted:#6b756b; --accent:#2f6b3a; --accent2:#e6efe6;
           --line:#dfe3dc; --warn:#a15c00; --warnbg:#fff3df; --err:#b3261e; --errbg:#fde7e5; --info:#1d5a9a; --infobg:#e3eefb; }
   * { box-sizing:border-box; }
+  .ucount { font-size:14px; font-weight:600; color:var(--muted); background:var(--accent2); border-radius:20px; padding:2px 10px; vertical-align:middle; margin-left:6px; }
+  .ufil { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .ufb { background:#fff; color:var(--text); border:1px solid var(--line); border-radius:20px; padding:5px 12px; font-size:13px; cursor:pointer; }
+  .ufb span { color:var(--muted); margin-left:3px; }
+  .ufb.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .ufb.on span { color:#d9ead9; }
+  .utbl td { padding:9px 10px; }
+  .utbl tbody tr { cursor:pointer; }
+  .utbl tbody tr:hover { background:#f8faf7; }
+  .utbl tr.uoff td { opacity:.5; }
+  .ucell { display:flex; align-items:center; gap:11px; min-width:230px; }
+  .uav { flex:none; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; letter-spacing:.5px; }
+  .umain { min-width:0; }
+  .uname { font-weight:600; white-space:nowrap; }
+  .ulogin { font-size:13px; color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .unote { font-size:12px; color:var(--muted); margin-top:2px; max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ukt { display:inline-block; background:var(--infobg); color:var(--info); border-radius:20px; padding:1px 8px; font-size:12px; font-weight:600; margin-left:6px; vertical-align:1px; }
+  .ugrp { display:flex; flex-wrap:wrap; gap:4px; }
+  .ugrp .chip { cursor:default; padding:2px 9px; font-size:12px; }
+  .udev { font-size:13px; }
+  .uact { text-align:right; }
   .imperr { background:var(--errbg); color:var(--err); border-radius:8px; padding:8px 12px; margin:8px 0; font-size:14px; max-height:22vh; overflow:auto; }
   .imperr div { margin-top:3px; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
@@ -2690,48 +2711,61 @@ function userSync(u) {
 }
 
 function viewUsers(el) {
+  const f = ui.uf || 'all';
+  const upd = (u) => D.status.app && u.appVersion && cmpVer(u.appVersion, D.status.app.version) < 0;
+  const FIL = [['all', 'Alle', () => true], ['kanton', '📢 Kantonsmitarbeiter', u => u.kanton], ['old', 'Veraltet', u => u.active && u.lastContact && !(D.status.published && u.syncedVersion === D.status.published)],
+    ['never', 'Nie angemeldet', u => u.active && !u.lastContact], ['upd', 'Update offen', u => u.active && upd(u)], ['off', 'Gesperrt', u => !u.active]];
   el.innerHTML = `
-    <h2>Benutzer</h2>
-    <p style="color:var(--muted);margin-top:-6px">Auf dem Tablet meldet man sich beim ersten Start mit dem <b>Benutzernamen</b> an (optional mit PIN).
-      Über die <b>Gruppen</b> des Benutzers wird bestimmt, welche Dokumente auf sein Tablet kommen.</p>
+    <h2>Benutzer <span class="ucount">${D.users.length}</span></h2>
+    <p style="color:var(--muted);margin-top:-6px">Angemeldet wird mit dem <b>Benutzernamen</b> (optional mit PIN). Die <b>Gruppen</b> bestimmen, welche Dokumente der Benutzer bekommt.</p>
     <div class="bar">
-      <input id="uq" type="search" placeholder="Suchen (Benutzername, Name, Gerät …)" value="${esc(ui.uq || '')}" style="min-width:280px">
+      <input id="uq" type="search" placeholder="Suchen (Name, Benutzername, Gruppe, Gerät …)" value="${esc(ui.uq || '')}" style="min-width:280px">
       <span class="grow"></span>
       <button id="uexp" class="sec" title="Alle Benutzer als Excel-Datei herunterladen">⬇ Excel-Export</button>
       <button id="uimp" class="sec" title="Geänderte Excel-Datei einlesen: neue Benutzer, Änderungen, Löschungen">⬆ Excel-Import</button>
       <button id="unew">+ Benutzer hinzufügen</button>
     </div>
-
-    <div class="tblwrap"><table>
-      <thead><tr><th>Benutzername</th><th>Name</th><th>Gruppen</th><th>PIN</th><th>Sync</th><th>Letzter Kontakt</th><th>Gerät · App</th><th></th></tr></thead>
+    <div class="ufil">${FIL.map(([k, l, fn]) => { const n = D.users.filter(fn).length; return (k === 'all' || n) ?
+      `<button class="ufb${k === f ? ' on' : ''}" data-f="${k}">${l} <span>${n}</span></button>` : ''; }).join('')}</div>
+    <div class="tblwrap"><table class="utbl">
+      <thead><tr><th>Benutzer</th><th>Gruppen</th><th>PIN</th><th>Status</th><th>Letzter Kontakt</th><th>Gerät · App</th><th></th></tr></thead>
       <tbody id="urows"></tbody>
     </table></div>`;
+  const ini = (u) => (u.name || u.username).split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const draw = () => {
     const q = (ui.uq || '').toLowerCase();
-    const list = D.users.filter(u => !q || [u.username, u.name, u.device, u.note, u.kanton ? 'Kantonsmitarbeiter' : ''].join(' ').toLowerCase().includes(q))
-      .sort((a, b) => a.username.localeCompare(b.username, 'de', { numeric: true }));
+    const ff = (FIL.find(x => x[0] === (ui.uf || 'all')) || FIL[0])[2];
+    const list = D.users.filter(ff).filter(u => !q || [u.username, u.name, u.device, u.note, u.groups.join(' '), u.kanton ? 'Kantonsmitarbeiter' : ''].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username, 'de', { numeric: true }));
     $('#urows').innerHTML = list.length ? list.map(u => `
-      <tr data-u="${esc(u.username)}" style="${u.active ? '' : 'opacity:.55'}">
-        <td><code>${esc(u.username)}</code></td>
-        <td>${u.kanton ? `<span class="chip" style="background:var(--infobg);color:var(--info);margin-right:6px" title="Kantonsmitarbeiter – darf Kommentare freigeben">📢 Kantonsmitarbeiter</span>` : ''}<b>${esc(u.name)}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</td>
-        <td><span class="chip">${esc(gLabel(u.groups))}</span></td>
-        <td>${u.pin ? '🔒 ja' : '<span style="color:var(--muted)">–</span>'}</td>
-        <td>${userSync(u)}</td>
-        <td class="nowrap" style="${u.active && u.lastContact && daysSince(u.lastContact) > 7 ? 'color:var(--warn)' : ''}" title="${esc(fmt(u.lastContact))}">${ago(u.lastContact)}</td>
-        <td>${esc(u.device || '')}${u.appVersion ? `<div class="sub" style="${D.status.app && cmpVer(u.appVersion, D.status.app.version) < 0 ? 'color:var(--warn);font-weight:600' : ''}">App ${esc(u.appVersion)}${D.status.app && cmpVer(u.appVersion, D.status.app.version) < 0 ? ' – Update offen' : ''}</div>` : ''}</td>
-        <td class="nowrap">
+      <tr data-u="${esc(u.username)}" class="${u.active ? '' : 'uoff'}">
+        <td><div class="ucell">
+          <span class="uav" style="background:hsl(${hue(u.username)} 35% 88%);color:hsl(${hue(u.username)} 45% 28%)">${esc(ini(u))}</span>
+          <div class="umain"><div class="uname">${esc(u.name || u.username)}${u.kanton ? ' <span class="ukt" title="Kantonsmitarbeiter – darf Kommentare, Abschnitte und Dokumente freigeben">📢 Kanton</span>' : ''}</div>
+            <div class="ulogin">${esc(u.username)}</div>${u.note ? `<div class="unote">${esc(u.note)}</div>` : ''}</div></div></td>
+        <td><div class="ugrp">${(u.groups.length ? u.groups : ['alle']).map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div></td>
+        <td class="nowrap">${u.pin ? '<span title="PIN gesetzt">🔒</span>' : '<span style="color:var(--muted)">–</span>'}</td>
+        <td class="nowrap">${userSync(u)}</td>
+        <td class="nowrap" style="${u.active && u.lastContact && daysSince(u.lastContact) > 7 ? 'color:var(--warn)' : ''}" title="${esc(fmt(u.lastContact))}">${u.lastContact ? ago(u.lastContact) : '<span style="color:var(--muted)">–</span>'}</td>
+        <td>${u.device ? `<div class="udev">${esc(u.device)}</div>` : ''}${u.appVersion ? `<div class="sub" style="${upd(u) ? 'color:var(--warn);font-weight:600' : ''}">App ${esc(u.appVersion)}${upd(u) ? ' – Update offen' : ''}</div>` : (u.device ? '' : '<span style="color:var(--muted)">–</span>')}</td>
+        <td class="nowrap uact">
           <button class="ico" data-a="edit" title="Bearbeiten">✏️</button>
           <button class="ico" data-a="del" title="Löschen">🗑</button></td>
-      </tr>`).join('') : `<tr><td colspan="8" class="empty">${D.users.length ? 'Keine Treffer.' : 'Noch keine Benutzer. Mit „+ Benutzer hinzufügen“ anlegen.'}</td></tr>`;
+      </tr>`).join('') : `<tr><td colspan="7" class="empty">${D.users.length ? 'Keine Treffer.' : 'Noch keine Benutzer. Mit „+ Benutzer hinzufügen“ anlegen.'}</td></tr>`;
   };
   draw();
   $('#uq').oninput = (e) => { ui.uq = e.target.value; draw(); };
+  el.querySelector('.ufil').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; ui.uf = b.dataset.f;
+    el.querySelectorAll('.ufb').forEach(x => x.classList.toggle('on', x === b)); draw(); };
   $('#unew').onclick = () => openUser({});
   $('#uexp').onclick = exportUsers;
   $('#uimp').onclick = importUsers;
   $('#urows').onclick = async (e) => {
-    const b = e.target.closest('[data-a]'); if (!b) return;
-    const u = D.users.find(x => x.username === b.closest('tr').dataset.u);
+    const b = e.target.closest('[data-a]');
+    const tr = e.target.closest('tr[data-u]'); if (!tr) return;
+    const u = D.users.find(x => x.username === tr.dataset.u);
+    if (!b) return openUser(u);
     if (b.dataset.a === 'edit') openUser(u);
     if (b.dataset.a === 'del') {
       if (!(await confirmBox('Benutzer löschen', `Benutzer „${esc(u.username)}“ löschen?<br><br>Das Tablet bekommt danach keine Dokumente mehr. Tipp: Zum vorübergehenden Sperren besser „Aktiv“ ausschalten.`, 'Löschen', 'danger'))) return;
