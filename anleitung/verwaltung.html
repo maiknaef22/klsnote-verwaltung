@@ -233,6 +233,54 @@ th{background:#eef4ee}code{background:#f0f2ee;padding:1px 4px;border-radius:4px;
 </table>
 <p>Die Liste zeigt pro Benutzer den Sync-Status (aktuell, veraltet, noch nie angemeldet), den letzten Kontakt, das Gerät und die App-Version.</p>
 <p><img alt="Benutzer" src="img/b06.jpg" /></p>
+<h3>Excel-Export und Massenmutationen</h3>
+<p><strong>⬇ Excel-Export</strong> lädt alle Benutzer als Excel-Datei herunter. <strong>⬆ Excel-Import</strong> liest eine geänderte Datei wieder ein und zeigt vor dem Speichern eine Vorschau aller Änderungen.</p>
+<table>
+<thead>
+<tr>
+<th>Spalte</th>
+<th>Beim Import</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Benutzername</td>
+<td>bestimmt den Benutzer; ein neuer Name legt einen neuen Benutzer an</td>
+</tr>
+<tr>
+<td>Name, Notiz</td>
+<td>werden übernommen</td>
+</tr>
+<tr>
+<td>Gruppen</td>
+<td>mit Komma getrennt; die Gruppen müssen schon bestehen</td>
+</tr>
+<tr>
+<td>PIN</td>
+<td>„Vorhanden“ = bleibt wie bisher, leer = ohne PIN, 4–8 Ziffern = neuer PIN</td>
+</tr>
+<tr>
+<td>Kantonsmitarbeiter, Aktiv</td>
+<td>„ja“ oder „nein“</td>
+</tr>
+<tr>
+<td>Aktion</td>
+<td>„löschen“ entfernt den Benutzer, sonst leer lassen</td>
+</tr>
+<tr>
+<td>… (nur Info)</td>
+<td>wird nicht eingelesen</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>⬇ Excel-Export</strong> und die Datei in Excel öffnen.</li>
+<li>Zeilen ändern, neue Zeilen anfügen oder bei „Aktion“ „löschen“ eintragen. Einen neuen PIN als Text eingeben, damit führende Nullen bleiben.</li>
+<li>Speichern, dann <strong>⬆ Excel-Import</strong> und die Datei wählen.</li>
+<li>Vorschau prüfen: Fehlerhafte Zeilen sind rot aufgeführt und werden ausgelassen.</li>
+<li><strong>… Änderungen übernehmen</strong>.</li>
+</ol>
+<p>Unveränderte Zeilen werden übergangen. Ein Benutzer lässt sich über den Import nicht umbenennen, dafür ✏️ verwenden. Auch eine CSV-Datei (Trennzeichen ; oder ,) wird gelesen.</p>
 <h3>Gruppen</h3>
 <p>Zum Beispiel <code>werkstatt</code> oder <code>büro</code>. Ein Benutzer sieht alles mit „alle“ plus alles aus seinen Gruppen. Umbenennen wirkt überall.</p>
 <h3>Anträge für Benutzer-Dokumente</h3>

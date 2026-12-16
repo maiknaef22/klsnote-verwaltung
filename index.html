@@ -10,6 +10,8 @@
   :root { --bg:#f4f5f2; --card:#fff; --text:#1f2a1f; --muted:#6b756b; --accent:#2f6b3a; --accent2:#e6efe6;
           --line:#dfe3dc; --warn:#a15c00; --warnbg:#fff3df; --err:#b3261e; --errbg:#fde7e5; --info:#1d5a9a; --infobg:#e3eefb; }
   * { box-sizing:border-box; }
+  .imperr { background:var(--errbg); color:var(--err); border-radius:8px; padding:8px 12px; margin:8px 0; font-size:14px; max-height:22vh; overflow:auto; }
+  .imperr div { margin-top:3px; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   .hidden { display:none !important; }
   button { font:inherit; border:0; border-radius:7px; padding:8px 14px; background:var(--accent); color:#fff; cursor:pointer; }
@@ -450,7 +452,7 @@ const Loader = (() => {
 const BUSY_LBL = {
   adminSaveDocs: 'Dokumente werden gespeichert …', adminPublish: 'Wird veröffentlicht …', adminScan: 'Google Drive wird eingelesen …',
   adminSaveBookmark: 'Abschnitt wird gespeichert …', adminDeleteBookmark: 'Abschnitt wird gelöscht …',
-  adminSaveUser: 'Benutzer wird gespeichert …', adminDeleteUser: 'Benutzer wird gelöscht …',
+  adminSaveUser: 'Benutzer wird gespeichert …', adminImportUsers: 'Benutzer werden übernommen …', adminDeleteUser: 'Benutzer wird gelöscht …',
   adminSaveGroup: 'Gruppe wird gespeichert …', adminDeleteGroup: 'Gruppe wird gelöscht …',
   adminSaveCategory: 'Kategorie wird gespeichert …', adminMoveCategory: 'Kategorie wird verschoben …', adminReparentCategory: 'Kategorie wird verschoben …',
   adminDeleteCategory: 'Kategorie wird gelöscht …', adminReplacePdf: 'PDF wird in Google Drive gespeichert …',
@@ -2695,6 +2697,8 @@ function viewUsers(el) {
     <div class="bar">
       <input id="uq" type="search" placeholder="Suchen (Benutzername, Name, Gerät …)" value="${esc(ui.uq || '')}" style="min-width:280px">
       <span class="grow"></span>
+      <button id="uexp" class="sec" title="Alle Benutzer als Excel-Datei herunterladen">⬇ Excel-Export</button>
+      <button id="uimp" class="sec" title="Geänderte Excel-Datei einlesen: neue Benutzer, Änderungen, Löschungen">⬆ Excel-Import</button>
       <button id="unew">+ Benutzer hinzufügen</button>
     </div>
 
@@ -2723,6 +2727,8 @@ function viewUsers(el) {
   draw();
   $('#uq').oninput = (e) => { ui.uq = e.target.value; draw(); };
   $('#unew').onclick = () => openUser({});
+  $('#uexp').onclick = exportUsers;
+  $('#uimp').onclick = importUsers;
   $('#urows').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const u = D.users.find(x => x.username === b.closest('tr').dataset.u);
@@ -2732,6 +2738,266 @@ function viewUsers(el) {
       D = await api('adminDeleteUser', u.username); render(); savedAnim('Gelöscht', u.username);
     }
   };
+}
+
+/* =============================================================== Excel (xlsx) ohne Zusatz-Bibliothek
+   Xlsx.write(rows, {widths, sheet}) → Blob;  Xlsx.read(file) → Promise<Array<Array<string>>> (erstes Blatt) */
+const Xlsx = (() => {
+  const NS = 'http:' + '\/\/schemas.openxmlformats.org/';
+  const enc = new TextEncoder();
+  let crcT = null;
+  const crc32 = (b) => {
+    if (!crcT) { crcT = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; } }
+    let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  };
+  /* ZIP ohne Kompression (Excel liest das problemlos) */
+  function zip(files) {
+    const parts = [], cen = []; let off = 0;
+    files.forEach(([name, txt]) => {
+      const nb = enc.encode(name), data = enc.encode(txt), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true);
+      c.setUint32(42, off, true);
+      cen.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + data.length;
+    });
+    const cs = cen.reduce((n, x) => n + x.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cs, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function write(rows, opt) {
+    opt = opt || {};
+    const w = opt.widths || [];
+    const n = Math.max(1, ...rows.map(r => r.length));
+    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${Array.from({ length: n }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${w[i] || 16}" customWidth="1"/>`).join('')}</cols><sheetData>` +
+      rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => v === '' || v == null ? '' :
+        `<c r="${col(ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ' s="2"'}><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('') + '</row>').join('') +
+      `</sheetData><autoFilter ref="A1:${col(n - 1)}${Math.max(1, rows.length)}"/></worksheet>`;
+    const R = NS + 'package/2006/relationships', OR = NS + 'officeDocument/2006/relationships';
+    return zip([
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${R}"><Relationship Id="rId1" Type="${OR}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${OR}"><sheets><sheet name="${x(opt.sheet || 'Tabelle1')}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${x(opt.sheet || 'Tabelle1')}'!$A$1:$${col(n - 1)}$${Math.max(1, rows.length)}</definedName></definedNames></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${R}"><Relationship Id="rId1" Type="${OR}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${OR}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}spreadsheetml/2006/main"><numFmts count="0"/><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EFE3"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+      ['xl/worksheets/sheet1.xml', sheet],
+    ]);
+  }
+  /* ---- lesen */
+  async function inflate(bytes) {
+    const ds = new DecompressionStream('deflate-raw');
+    const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  async function unzip(buf) {
+    const u = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
+    let e = u.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('Keine Excel-Datei (.xlsx).');
+    const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+    const out = {};
+    for (let i = 0; i < cnt; i++) {
+      const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+        el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = dec.decode(u.subarray(p + 46, p + 46 + nl));
+      const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      out[name] = { meth, data: u.subarray(ds, ds + csz) };
+      p += 46 + nl + el + cl;
+    }
+    return async (name) => {
+      const f = out[name]; if (!f) return null;
+      const b = f.meth === 0 ? f.data : f.meth === 8 ? await inflate(f.data) : null;
+      if (!b) throw new Error('Unbekanntes Format in der Excel-Datei.');
+      return dec.decode(b);
+    };
+  }
+  const xml = (s) => new DOMParser().parseFromString(s, 'application/xml');
+  const kids = (el, tag) => Array.from(el.getElementsByTagNameNS('*', tag));
+  async function read(file) {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    if (!(u8[0] === 0x50 && u8[1] === 0x4b)) return readCsv(new TextDecoder().decode(u8));
+    const get = await unzip(buf);
+    const ss = await get('xl/sharedStrings.xml');
+    const shared = ss ? kids(xml(ss), 'si').map(si => kids(si, 't').map(t => t.textContent).join('')) : [];
+    let path = 'xl/worksheets/sheet1.xml';
+    const wb = await get('xl/workbook.xml'), rel = await get('xl/_rels/workbook.xml.rels');
+    if (wb && rel) {
+      const s1 = kids(xml(wb), 'sheet')[0];
+      const rid = s1 && (s1.getAttribute('r:id') || s1.getAttributeNS(NS + 'officeDocument/2006/relationships', 'id'));
+      const r = kids(xml(rel), 'Relationship').find(x => x.getAttribute('Id') === rid);
+      if (r) { const t = r.getAttribute('Target'); path = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(new RegExp('^\\./'), ''); }
+    }
+    const sx = await get(path);
+    if (!sx) throw new Error('Tabellenblatt nicht gefunden.');
+    const rows = [];
+    kids(xml(sx), 'row').forEach(rw => {
+      const ri = Number(rw.getAttribute('r') || rows.length + 1) - 1;
+      const row = rows[ri] = rows[ri] || [];
+      kids(rw, 'c').forEach((c, k) => {
+        const ref = c.getAttribute('r') || '';
+        const letters = (ref.match(/^[A-Z]+/) || [''])[0];
+        const ci = letters ? letters.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : k;
+        const t = c.getAttribute('t'), v = kids(c, 'v')[0];
+        let val = '';
+        if (t === 's') val = shared[Number(v ? v.textContent : 0)] || '';
+        else if (t === 'inlineStr') val = kids(c, 't').map(x => x.textContent).join('');
+        else if (t === 'b') val = v && v.textContent === '1' ? 'ja' : 'nein';
+        else val = v ? v.textContent : '';
+        row[ci] = val;
+      });
+    });
+    return Array.from(rows, r => Array.from(r || [], v => v == null ? '' : String(v)));
+  }
+  function readCsv(txt) {
+    txt = txt.replace(/^﻿/, '');
+    const sep = (txt.split('\n')[0].match(/;/g) || []).length >= (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (q) { if (ch === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  }
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  return { write, read, download };
+})();
+
+/* =============================================================== Benutzer: Excel-Export / -Import (Massenmutation) */
+const USR_COLS = ['Benutzername', 'Name', 'Gruppen', 'PIN', 'Kantonsmitarbeiter', 'Aktiv', 'Notiz', 'Aktion',
+  'Letzter Kontakt (nur Info)', 'Gerät (nur Info)', 'App-Version (nur Info)'];
+const jaNein = (b) => b ? 'ja' : 'nein';
+function exportUsers() {
+  const list = D.users.slice().sort((a, b) => a.username.localeCompare(b.username, 'de', { numeric: true }));
+  const rows = [USR_COLS].concat(list.map(u => [u.username, u.name, u.groups.join(', '), u.pin ? 'Vorhanden' : '',
+    jaNein(u.kanton), jaNein(u.active), u.note, '', u.lastContact ? fmt(u.lastContact) : '', u.device, u.appVersion]));
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  Xlsx.download(Xlsx.write(rows, { sheet: 'Benutzer', widths: [26, 24, 28, 12, 18, 9, 30, 12, 20, 20, 14] }),
+    `KLSnote-Benutzer-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.xlsx`);
+  toast(`${list.length} Benutzer exportiert`);
+}
+/** Zeilen aus der Datei mit den Benutzern vergleichen → Liste der Änderungen und Fehler */
+function planUserImport(rows) {
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const head = (rows[0] || []).map(norm);
+  const idx = (name) => head.findIndex(h => h === norm(name) || h.startsWith(norm(name) + ' '));
+  const ci = { user: idx('Benutzername'), name: idx('Name'), groups: idx('Gruppen'), pin: idx('PIN'), kanton: idx('Kantonsmitarbeiter'),
+    active: idx('Aktiv'), note: idx('Notiz'), act: idx('Aktion') };
+  if (ci.user < 0) throw new Error('Die Spalte „Benutzername“ fehlt. Bitte die exportierte Datei als Vorlage verwenden.');
+  const has = (k) => ci[k] >= 0;
+  const cell = (r, k) => (has(k) ? String(r[ci[k]] == null ? '' : r[ci[k]]) : '').trim();
+  const bool = (v, def) => { const s = norm(v); if (!s) return def;
+    if (['ja', 'j', 'x', '1', 'true', 'wahr', 'yes', 'y', '✓'].includes(s)) return true;
+    if (['nein', 'n', '0', 'false', 'falsch', 'no', '-'].includes(s)) return false; return null; };
+  const known = new Map([['alle', 'alle']].concat(D.groups.map(g => [g.name.toLowerCase(), g.name])));
+  const byName = new Map(D.users.map(u => [u.username.toLowerCase(), u]));
+  const seen = new Set(), plan = [], errs = [];
+  rows.slice(1).forEach((r, i) => {
+    const line = i + 2;
+    if (!r || r.every(v => !String(v || '').trim())) return;
+    const username = cell(r, 'user');
+    const err = (m) => errs.push({ line, username, msg: m });
+    if (!username) return err('Benutzername fehlt.');
+    const lo = username.toLowerCase();
+    if (seen.has(lo)) return err('Kommt mehrfach vor.');
+    seen.add(lo);
+    const old = byName.get(lo);
+    const act = norm(cell(r, 'act'));
+    if (act && !['löschen', 'loeschen', 'delete', 'x'].includes(act)) return err(`Aktion „${cell(r, 'act')}“ unbekannt – leer lassen oder „löschen“.`);
+    if (act) { if (!old) return err('Löschen: Benutzer gibt es nicht.'); plan.push({ kind: 'del', username: old.username, changes: ['wird gelöscht'] }); return; }
+    if (!/^[A-Za-z0-9ÄÖÜäöüéèàç._+-]{2,80}$/.test(username) && !/^[A-Za-z0-9ÄÖÜäöüéèàç._%+-]+@[A-Za-z0-9ÄÖÜäöüéèàç.-]+\.[A-Za-z]{2,}$/.test(username))
+      return err('Benutzername ungültig (keine Leerzeichen; z. B. hans.muster oder hans@firma.ch).');
+    const base = old || { username, name: '', groups: ['alle'], active: true, pin: '', note: '', kanton: false };
+    const u = { oldUsername: old ? old.username : '', username: old ? old.username : username,
+      name: has('name') ? cell(r, 'name') : base.name, note: has('note') ? cell(r, 'note') : base.note };
+    if (has('groups')) {
+      const gs = cell(r, 'groups').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+      const bad = gs.filter(g => !known.has(g.toLowerCase()));
+      if (bad.length) return err(`Gruppe unbekannt: ${bad.join(', ')} (zuerst unter „Gruppen“ anlegen).`);
+      u.groups = gs.length ? Array.from(new Set(gs.map(g => known.get(g.toLowerCase())))) : ['alle'];
+    } else u.groups = base.groups;
+    const k = has('kanton') ? bool(cell(r, 'kanton'), false) : base.kanton;
+    const a = has('active') ? bool(cell(r, 'active'), true) : base.active;
+    if (k === null) return err('Kantonsmitarbeiter: „ja“ oder „nein“.');
+    if (a === null) return err('Aktiv: „ja“ oder „nein“.');
+    u.kanton = k; u.active = a;
+    /* PIN: „Vorhanden“ = bleibt wie bisher, leer = ohne PIN, sonst = neuer PIN */
+    const pv = cell(r, 'pin');
+    if (!has('pin') || norm(pv) === 'vorhanden') {
+      if (!old && norm(pv) === 'vorhanden') return err('PIN „Vorhanden“ geht nur bei bestehenden Benutzern – bitte einen PIN eintragen oder leer lassen.');
+      u.pin = base.pin; u.keepPin = true;
+    } else {
+      if (pv && !/^\d{4,8}$/.test(pv)) return err(`PIN „${pv}“ ungültig: 4–8 Ziffern (Zelle als Text formatieren, sonst gehen führende Nullen verloren).`);
+      u.pin = pv;
+    }
+    const ch = [];
+    if (!old) ch.push('neu');
+    else {
+      if (u.name !== base.name) ch.push(`Name: ${base.name || '–'} → ${u.name || '–'}`);
+      if (gLabel(u.groups) !== gLabel(base.groups)) ch.push(`Gruppen: ${gLabel(base.groups)} → ${gLabel(u.groups)}`);
+      if (u.kanton !== base.kanton) ch.push(`Kantonsmitarbeiter: ${jaNein(base.kanton)} → ${jaNein(u.kanton)}`);
+      if (u.active !== base.active) ch.push(`Aktiv: ${jaNein(base.active)} → ${jaNein(u.active)}`);
+      if (!u.keepPin && u.pin !== base.pin) ch.push(u.pin ? (base.pin ? 'PIN geändert' : 'PIN gesetzt') : 'PIN entfernt');
+      if (u.note !== base.note) ch.push('Notiz geändert');
+    }
+    if (ch.length) plan.push({ kind: old ? 'upd' : 'new', username: u.username, changes: ch, user: u });
+  });
+  return { plan, errs };
+}
+function importUsers() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    let res;
+    try { res = planUserImport(await Xlsx.read(f)); } catch (e) { return toast(e.message || String(e), true); }
+    const { plan, errs } = res;
+    const lbl = { new: ['＋ neu', 'var(--accent)'], upd: ['✏️ ändern', 'var(--info)'], del: ['🗑 löschen', 'var(--err)'] };
+    const cnt = (k) => plan.filter(p => p.kind === k).length;
+    const body = `<p style="margin-top:0"><b>${esc(f.name)}</b> – ${cnt('new')} neu, ${cnt('upd')} geändert, ${cnt('del')} gelöscht${errs.length ? `, <b style="color:var(--err)">${errs.length} Fehler</b>` : ''}.
+        Unveränderte Zeilen werden übergangen.</p>
+      ${errs.length ? `<div class="imperr"><b>Diese Zeilen werden nicht übernommen:</b>${errs.map(e => `<div>Zeile ${e.line}${e.username ? ` (<code>${esc(e.username)}</code>)` : ''}: ${esc(e.msg)}</div>`).join('')}</div>` : ''}
+      ${plan.length ? `<div class="tblwrap" style="max-height:46vh"><table><thead><tr><th></th><th>Benutzer</th><th>Änderung</th></tr></thead><tbody>
+        ${plan.map(p => `<tr><td class="nowrap" style="color:${lbl[p.kind][1]};font-weight:600">${lbl[p.kind][0]}</td><td><code>${esc(p.username)}</code></td><td>${p.changes.map(esc).join('<br>')}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="empty">Keine Änderungen gefunden.</p>'}
+      <p style="color:var(--muted);font-size:13px">PIN: „Vorhanden“ = bleibt, leer = ohne PIN, Ziffern = neuer PIN. Spalte „Aktion“: „löschen“ entfernt den Benutzer. Spalten „(nur Info)“ werden nicht eingelesen.</p>`;
+    const m = modal('Benutzer importieren', body, [
+      { label: 'Abbrechen', cls: 'sec' },
+      ...(plan.length ? [{ label: `${plan.length} Änderung${plan.length > 1 ? 'en' : ''} übernehmen`, busy: 'Wird übernommen …', onClick: async (close) => {
+        const items = plan.map(p => p.kind === 'del' ? { del: true, username: p.username } : p.user);
+        D = await api('adminImportUsers', items);
+        close(); render();
+        const fe = D.importErrors || [];
+        if (fe.length) toast(`${fe.length} Zeile(n) nicht übernommen: ${fe.slice(0, 5).join(' · ')}`, true);
+        else savedAnim('Import fertig', `${cnt('new')} neu · ${cnt('upd')} geändert · ${cnt('del')} gelöscht`);
+      } }] : []),
+    ]);
+    m.el.querySelector('.dlg').style.maxWidth = '820px';
+  };
+  inp.click();
 }
 
 function openUser(u) {
