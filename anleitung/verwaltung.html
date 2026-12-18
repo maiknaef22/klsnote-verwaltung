@@ -297,8 +297,8 @@ th{background:#eef4ee}code{background:#f0f2ee;padding:1px 4px;border-radius:4px;
 <h3>App-Update für die Tablets</h3>
 <ol>
 <li>Die neuen App-Dateien in das GitHub-Repository <code>klsnote-tablet</code> hochladen (<code>www</code>-Dateien in den Ordner <code>www</code>, <code>package.json</code> ins Hauptverzeichnis).</li>
-<li><strong>Actions → Android-APK bauen → Run workflow</strong>, optional „Was ist neu?“ ausfüllen.</li>
-<li>GitHub baut die APK und stellt sie automatisch bereit. Die Tablets zeigen „Neue App-Version verfügbar“.</li>
+<li><strong>GitHub baut automatisch bei jedem Hochladen</strong> (wie bei den Näf-Apps; von Hand: Actions → Android-APK bauen → Run workflow). Die erste Zeile der Commit-Nachricht erscheint auf den Tablets als „Was ist neu“; neu bereitgestellt wird nur, wenn APP_VERSION in www/app.js höher ist.</li>
+<li>Die APK wird bereitgestellt und als Release „KLSnote x.y.z“ abgelegt. Die Tablets fragen beim Öffnen „Neue Version verfügbar“, laden sie selbst herunter und starten die Installation (ab App 0.28.0; ältere laden über den Browser).</li>
 </ol>
 <p>In der Übersicht und unter Benutzer siehst du, welche Geräte noch eine ältere Version haben. Von Hand geht es über „⬆ Neue APK bereitstellen“ in der Übersicht.</p>
 <h3>Code-Updates einspielen</h3>
